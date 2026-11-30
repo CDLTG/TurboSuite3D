@@ -223,8 +223,15 @@ public static class PanelSchedulePdfService
 
         void DrawModuleHeader(int moduleNumber, ModuleResult module, double moduleWatts)
         {
-            // Medium gray band
-            gfx.DrawRectangle(new XSolidBrush(XColor.FromGrayScale(0.88)),
+            // A module over its TOTAL amp limit flags its header (a slot overload already shows as a red row).
+            // The allocator judged it; the PDF only reads ModuleResult.Overloads.
+            string totalOverload = ModuleTotalOverload.Describe(module);
+            bool overTotal = totalOverload != null;
+
+            // Medium gray band, or the overloaded rows' pale red
+            gfx.DrawRectangle(overTotal
+                    ? new XSolidBrush(XColor.FromArgb(255, 250, 210, 210))
+                    : new XSolidBrush(XColor.FromGrayScale(0.88)),
                 MarginLeft, y, ContentWidth, ModuleHeaderHeight);
 
             string label = $"Module #{moduleNumber}: {module.PartNumber}";
@@ -246,10 +253,21 @@ public static class PanelSchedulePdfService
                 Alignment = XStringAlignment.Far,
                 LineAlignment = XLineAlignment.Center
             };
+            if (overTotal)
+            {
+                // Width guard: label + suffix, a gap, and the right-aligned watts must fit the band.
+                double available = ContentWidth - 2 * ColumnPadding;
+                double needed = gfx.MeasureString(label + totalOverload, fontModuleHeader).Width
+                    + ColumnPadding
+                    + gfx.MeasureString(wattsLabel, fontModuleHeader).Width;
+                label += needed > available ? ModuleTotalOverload.DescribeShort(module) : totalOverload;
+            }
+            var headerBrush = overTotal ? XBrushes.Red : XBrushes.Black;
+
             double centerY = y + ModuleHeaderHeight / 2;
-            gfx.DrawString(label, fontModuleHeader, XBrushes.Black,
+            gfx.DrawString(label, fontModuleHeader, headerBrush,
                 new XPoint(MarginLeft + ColumnPadding, centerY), vertCenter);
-            gfx.DrawString(wattsLabel, fontModuleHeader, XBrushes.Black,
+            gfx.DrawString(wattsLabel, fontModuleHeader, headerBrush,
                 new XPoint(PageWidth - MarginRight - ColumnPadding, centerY), vertCenterFar);
 
             y += ModuleHeaderHeight;
@@ -628,15 +646,12 @@ public static class PanelSchedulePdfService
 
                     double baseline = y + BaselineOffset;
 
-                    // Highlight the whole row when this slot is over its amp limit
+                    // Highlight the whole row when the allocator flagged this slot over its amp limit. Read
+                    // from ModuleResult.Overloads, not re-judged from CircuitLookup: that lookup is first-wins
+                    // by circuit number, which isn't unique, so it could flag the wrong load.
                     double rowWatts = circuit?.ApparentLoadVA ?? 0;
-                    var rowLimits = data.Brand.GetAmpLimits(module.PartNumber);
-                    bool rowOverloaded = false;
-                    if (rowLimits != null)
-                    {
-                        double rowAmps = rowWatts / (rowLimits.Voltage <= 0 ? 120.0 : rowLimits.Voltage);
-                        rowOverloaded = rowAmps > rowLimits.GetSlotLimit(slotNumber - 1) + 1e-9;
-                    }
+                    int slotIndex = slotNumber - 1;
+                    bool rowOverloaded = module.Overloads.Any(o => o.Kind == OverloadKind.Slot && o.SlotIndex == slotIndex);
                     if (rowOverloaded)
                     {
                         var overloadFill = new XSolidBrush(XColor.FromArgb(255, 250, 210, 210));

@@ -734,4 +734,393 @@ namespace TurboSuite.Tests.Zones
             Assert.Empty(result.Locations);
         }
     }
+    /// <summary>
+    /// Step 0 of the 4T20 / amp-aware-packing change: pins the allocator's output for representative
+    /// amp-limited pools, so any change to the selection rule shows as a diff here. Rendered per panel as
+    /// <c>panel: part[slot circuits]{!}</c> (! = overloaded, [] = padding). Where an expectation moved
+    /// with that change, a comment names the fix.
+    /// </summary>
+    public class AmpAwareCharacterizationTests
+    {
+        private static ZonesCircuitData C(string number, string type, double va)
+            => new ZonesCircuitData
+            {
+                CircuitNumber = number,
+                PanelName = "1-A",
+                DimmingType = type,
+                DimmingProtocolDisplay = type,
+                ApparentLoadVA = va,
+            };
+
+        /// <summary>Circuits "1".."n" of one type, loads given in amps (× 120 V).</summary>
+        internal static List<ZonesCircuitData> Pool(string type, params double[] amps)
+            => amps.Select((a, i) => C((i + 1).ToString(), type, a * 120.0)).ToList();
+
+        internal static string Render(PanelAllocationResult result)
+            => string.Join(" | ", result.AllPanels.Select(p =>
+                p.PanelName + ": " + string.Join(" ", p.Modules.Select(m =>
+                    Short(m.PartNumber) + "[" + string.Join(",", m.CircuitNumbers) + "]" + (m.IsOverloaded ? "!" : "")))));
+
+        private static string Short(string pn) => (pn ?? "").Replace("LQSE-", "").Replace("-120-D", "");
+
+        private static string Run(List<ZonesCircuitData> circuits, BrandConfig? brand = null, bool merge = false)
+        {
+            var (result, _) = PanelAllocationService.BuildPanelBreakdown(
+                circuits, brand ?? BrandConfig.Lutron, allowRelayZeroTenPacking: merge);
+            return Render(result);
+        }
+
+        [Fact]
+        public void ZeroTen_AllUnder5A()
+            => Assert.Equal("1-A: 4T5[1,2,3,4] 4T5[5,6,7,8] 4T5[9,10,11,12]", Run(Pool("0-10V", 5, 1, 2, 4, 3, 5, 1, 2.5, 4.5, 1.5, 3.5, 2)));
+
+        [Fact]
+        public void MergedRelayZeroTen_UnderAmpPressure()
+        {
+            var circuits = new List<ZonesCircuitData>
+            {
+                C("R1", "RELAY", 120), C("R2", "RELAY", 720), C("R3", "RELAY", 120), C("R4", "RELAY", 120),
+                C("V1", "0-10V", 120), C("V2", "0-10V", 120), C("V3", "0-10V", 840), C("V4", "0-10V", 120),
+                C("V5", "0-10V", 120),
+            };
+            // 4T20 upgrade: both heavies (6 A relay, 7 A 0-10V) cluster on one 4T20, backfilled in circuit order; was
+            // 4T5[V3,R1,R2,R3]! 4T5[R4,V1,V2,V4] 4T5[V5].
+            Assert.Equal("1-A: 4T20[R1,R2,R3,V3] 4T5[R4,V1,V2,V4] 4T5[V5]", Run(circuits, merge: true));
+        }
+
+        [Fact]
+        public void DedicatedRelay4S8_With9A()
+            => Assert.Equal("1-A: 4S8[2,1,3,4]!", Run(Pool("RELAY", 1, 9, 1, 1), BrandConfig.CreateLutron(useDedicatedRelayModule: true)));
+
+        [Fact] public void Elv_4p2x4() => Assert.Equal("1-A: 4A5[1,2,3] 4A5[4]", Run(Pool("ELV", 4.2, 4.2, 4.2, 4.2)));   // defect 1: was 4A5[1,2,3,4]! 4A5[]
+        [Fact] public void Elv_4p2x6() => Assert.Equal("1-A: 4A5[1,2,3] 4A5[4,5,6]", Run(Pool("ELV", 4.2, 4.2, 4.2, 4.2, 4.2, 4.2)));
+        [Fact] public void Elv_4p2x7() => Assert.Equal("1-A: 4A5[1,2,3] 4A5[4,5,6] 4A5[7]", Run(Pool("ELV", 4.2, 4.2, 4.2, 4.2, 4.2, 4.2, 4.2)));   // defect 1: was 4A5[1,2,3,4]! 4A5[5,6,7] 4A5[]
+        [Fact] public void Elv_5_5_1_1() => Assert.Equal("1-A: 4A5[1,2,3,4]!", Run(Pool("ELV", 5, 5, 1, 1)));
+        [Fact] public void Elv_5_5_1_1_1() => Assert.Equal("1-A: 4A5[1,3,4,5] 4A5[2]", Run(Pool("ELV", 5, 5, 1, 1, 1)));   // defect 2: was 4A5[1,2,3,4]! 4A5[5]
+        [Fact] public void Elv_7_5_1_1_1() => Assert.Equal("1-A: 4A5[1,3,4,5]! 4A5[2]", Run(Pool("ELV", 7, 5, 1, 1, 1)));   // defect 2: was 4A5[1,2,3,4]! 4A5[5]
+        [Fact] public void Elv_Six5A() => Assert.Equal("1-A: 4A5[1,2,3]! 4A5[4,5,6]!", Run(Pool("ELV", 5, 5, 5, 5, 5, 5)));   // new metric: total-only FFD 4 red slots beats circuit order 5 (was 4A5[1,2,3,4]! 4A5[5,6]!)
+    }
+    /// <summary>Lutron LQSE-4T5 → LQSE-4T20 auto-upgrade: a module is swapped 1:1 exactly where the 4T5 would
+    /// show a red slot (any load over 5 A), using as few 4T20s as fit. 4T20 = 16 A per slot, 20 A total.
+    /// Loads are given in amps (× 120 V = VA).</summary>
+    public class Lutron4T20UpgradeTests
+    {
+        private static List<ZonesCircuitData> Pool(string type, params double[] amps)
+            => AmpAwareCharacterizationTests.Pool(type, amps);
+
+        private static PanelAllocationResult Build(List<ZonesCircuitData> circuits, BrandConfig? brand = null,
+            bool merge = false)
+            => PanelAllocationService.BuildPanelBreakdown(circuits, brand ?? BrandConfig.Lutron,
+                allowRelayZeroTenPacking: merge).Result;
+
+        private static string Run(List<ZonesCircuitData> circuits, BrandConfig? brand = null, bool merge = false)
+            => AmpAwareCharacterizationTests.Render(Build(circuits, brand, merge));
+
+        private static List<ModuleResult> Modules(PanelAllocationResult r)
+            => r.AllPanels.SelectMany(p => p.Modules).ToList();
+
+        [Fact]
+        public void NoCircuitOver5A_OnlyBaseModules()
+        {
+            var mods = Modules(Build(Pool("0-10V", 5, 1, 2, 4, 3, 5, 1, 2.5, 4.5, 1.5, 3.5, 2)));
+            Assert.All(mods, m => Assert.Equal("LQSE-4T5-120-D", m.PartNumber));
+        }
+
+        [Fact]
+        public void OneHeavyCircuit_OneCleanUpgrade()
+            // 6 A > 5 A: the 4T5 would be red in any slot; the 4T20 holds it (16 A), and keeps circuit order
+            // (no promotion under 16 A).
+            => Assert.Equal("1-A: 4T20[1,2,3,4]", Run(Pool("0-10V", 1, 1, 6, 1)));
+
+        [Fact]
+        public void ThreeSixAmpAmongNine_ClusterOntoOneUpgrade()
+            // Circuit order would need three 4T20s. The fewest-upgrade layout puts the three 6 A loads on one
+            // 4T20 (18 A) plus one backfill (19 A); the rest stay 4T5. Slot-aware FFD ties it on red and
+            // upgrades, and preference order picks the upgrade layout.
+            => Assert.Equal("1-A: 4T20[1,2,5,9] 4T5[3,4,6,7] 4T5[8,10,11,12]",
+                Run(Pool("0-10V", 6, 1, 1, 1, 6, 1, 1, 1, 6, 1, 1, 1)));
+
+        [Fact]
+        public void ThreeTwelveAmpAmongNine_ThreeUpgrades()
+            // Two 12 A loads exceed one module's 20 A, so each needs its own 4T20.
+            => Assert.Equal("1-A: 4T20[1,2,3,4] 4T20[5,6,7,8] 4T20[9,10,11,12]",
+                Run(Pool("0-10V", 12, 1, 1, 1, 12, 1, 1, 1, 12, 1, 1, 1)));
+
+        [Fact]
+        public void TwoTwelveAmp_TwoUpgrades_NoEmptyModule()
+            // Count step reserves 2 (24 A > 20 A). Was one red module plus an empty one.
+            => Assert.Equal("1-A: 4T20[1] 4T20[2]", Run(Pool("0-10V", 12, 12)));
+
+        [Fact]
+        public void SeventeenAmp_UpgradedButStillRed()
+            => Assert.Equal("1-A: 4T20[1]!", Run(Pool("0-10V", 17)));
+
+        [Theory]
+        [InlineData(1920.0, false)]   // 16.0 A: at the slot limit
+        [InlineData(1922.0, true)]    // just over
+        public void UpgradeSlotBoundary(double va, bool red)
+        {
+            var circuits = new List<ZonesCircuitData>
+            {
+                new ZonesCircuitData { CircuitNumber = "1", PanelName = "1-A", DimmingType = "0-10V", ApparentLoadVA = va }
+            };
+            var m = Assert.Single(Modules(Build(circuits)));
+            Assert.Equal("LQSE-4T20-120-D", m.PartNumber);
+            Assert.Equal(red, m.IsOverloaded);
+        }
+
+        [Fact]
+        public void UpgradeTotalExactly20A_NotRed()
+        {
+            var m = Assert.Single(Modules(Build(Pool("0-10V", 16, 4))));
+            Assert.Equal("LQSE-4T20-120-D", m.PartNumber);
+            Assert.False(m.IsOverloaded);
+        }
+
+        [Fact]
+        public void HeavyRelay_InMergedPool_Upgrades_RelayFirstHolds()
+        {
+            var circuits = Pool("RELAY", 1, 1, 6, 1, 1);
+            foreach (var c in circuits) c.CircuitNumber = "R" + c.CircuitNumber;
+            circuits.AddRange(Pool("0-10V", 1, 1, 1).Select(c => { c.CircuitNumber = "V" + c.CircuitNumber; return c; }));
+
+            var mods = Modules(Build(circuits, merge: true));
+
+            Assert.Equal("LQSE-4T20-120-D", mods[0].PartNumber);
+            Assert.Equal(new[] { "R1", "R2", "R3", "R4" }, mods[0].CircuitNumbers);
+            Assert.All(mods, m => Assert.False(m.IsOverloaded));
+            var relayCounts = mods.Select(m => m.SlotModuleTypes.Count(t => t == "RELAY")).ToList();
+            Assert.Equal(relayCounts.OrderByDescending(x => x), relayCounts);
+        }
+
+        [Fact]
+        public void HeavyRelay_InStandaloneRelayPool_Upgrades()
+            // Non-dedicated, unmerged: the Relay pool resolves to the 4T5 and upgrades the same way.
+            => Assert.Equal("1-A: 4T20[1,2,3]", Run(Pool("RELAY", 1, 6, 1)));
+
+        [Fact]
+        public void DedicatedRelay4S8_NeverUpgrades()
+            => Assert.Equal("1-A: 4S8[2,1,3,4]!",
+                Run(Pool("RELAY", 1, 9, 1, 1), BrandConfig.CreateLutron(useDedicatedRelayModule: true)));
+
+        [Fact]
+        public void Crestron_NeverUpgrades()
+        {
+            var crestron = BrandConfig.Crestron;
+            foreach (var pn in crestron.ModulePartNumbers.Values)
+                Assert.Null(crestron.GetUpgradePartNumber(pn));
+            var mods = Modules(Build(Pool("0-10V", 12, 12, 1), crestron));
+            Assert.All(mods, m => Assert.Equal("CLX-2DIMFLV8", m.PartNumber));
+        }
+
+        [Fact]
+        public void BomRollUp_ListsUpgradeBeforeBase()
+        {
+            // Both 0-10V rank; ordinal tie-break puts "LQSE-4T20…" ('2') before "LQSE-4T5…" ('5'). Pinned as-is.
+            var groups = PanelAllocationService.GroupModulesByPartNumber(
+                Modules(Build(Pool("0-10V", 6, 1, 1, 1, 1, 1, 1, 1)))).ToList();
+            Assert.Equal(new[] { ("LQSE-4T20-120-D", 1), ("LQSE-4T5-120-D", 1) }, groups);
+        }
+    }
+
+    /// <summary>The bounded selection rule: never exceed the panel's reserved share, then fewest red, then
+    /// fewest upgrades, then circuit order → upgrade layout → slot-aware FFD → total-only FFD.</summary>
+    public class CandidateSelectionTests
+    {
+        private static List<ZonesCircuitData> Pool(string type, params double[] amps)
+            => AmpAwareCharacterizationTests.Pool(type, amps);
+
+        private static string Run(List<ZonesCircuitData> circuits, Dictionary<string, int>? overrides = null)
+            => AmpAwareCharacterizationTests.Render(
+                PanelAllocationService.BuildPanelBreakdown(circuits, BrandConfig.Lutron, overrides).Result);
+
+        private static string Direct(List<ZonesCircuitData> circuits, int moduleCount)
+            => string.Join(" ", PanelAllocationService.BuildModules("ELV", circuits, moduleCount, 4, BrandConfig.Lutron)
+                .Select(m => "[" + string.Join(",", m.CircuitNumbers) + "]" + (m.IsOverloaded ? "!" : "")));
+
+        [Fact]
+        public void Elv4p2x4_TwoCleanModules()
+            => Assert.Equal("1-A: 4A5[1,2,3] 4A5[4]", Run(Pool("ELV", 4.2, 4.2, 4.2, 4.2)));
+
+        [Fact]
+        public void Elv4p2x7_ThreeCleanModules()
+            => Assert.Equal("1-A: 4A5[1,2,3] 4A5[4,5,6] 4A5[7]", Run(Pool("ELV", 4.2, 4.2, 4.2, 4.2, 4.2, 4.2, 4.2)));
+
+        [Fact]
+        public void Elv4p2x6_Unchanged()
+            => Assert.Equal("1-A: 4A5[1,2,3] 4A5[4,5,6]", Run(Pool("ELV", 4.2, 4.2, 4.2, 4.2, 4.2, 4.2)));
+
+        [Fact]
+        public void TotalOnlyFfd_Redder_CircuitOrderKept()
+        {
+            // Circuit order: [7,1,1,1]! [5,1,1,1] = 1 red. Total-only FFD packs [7,5,1,1] = 2 red. Slot-aware
+            // FFD ties circuit order at 1 red, so preference keeps circuit order.
+            Assert.Equal("1-A: 4A5[1,2,3,4]! 4A5[5,6,7,8]", Run(Pool("ELV", 7, 1, 1, 1, 5, 1, 1, 1)));
+        }
+
+        [Fact]
+        public void FfdOverBudget_CircuitOrderKept_PaddedToBudget()
+        {
+            // [5,5,5,1] with a budget of 2: slot-aware FFD needs 3 (ineligible); total-only FFD is one module,
+            // the same set as circuit order. Circuit order stays, padded to 2; no third module.
+            Assert.Equal("[1,2,3,4]! []", Direct(Pool("ELV", 5, 5, 5, 1), moduleCount: 2));
+        }
+
+        [Fact]
+        public void PanelShare_BoundsTheLayout()
+        {
+            // Three 12 A (numbered first) + nine 1 A on the 4T5 reserve 3 modules. Overriding 1-A to a 2-module
+            // panel gives shares 1-A = 1, 1-B = 2, and 1-A's slice is circuits 1-4 (37 A). The share leaves only
+            // circuit order for 1-A: a 4T20 red on its total only. 1-B is two clean 4T5s. No module is added.
+            var circuits = Pool("0-10V", 12, 12, 12, 1, 1, 1, 1, 1, 1, 1, 1, 1);
+            var result = PanelAllocationService.BuildPanelBreakdown(
+                circuits, BrandConfig.Lutron, new Dictionary<string, int> { { "1-A", 2 } }).Result;
+
+            Assert.Equal("1-A: 4T20[1,2,3,4]! | 1-B: 4T5[5,6,7,8] 4T5[9,10,11,12]",
+                AmpAwareCharacterizationTests.Render(result));
+            var a = result.AllPanels[0].Modules.Single();
+            var o = Assert.Single(a.Overloads);
+            Assert.Equal(OverloadKind.Total, o.Kind);
+            Assert.Equal(37.0, o.Amps, precision: 6);
+            Assert.All(result.AllPanels, p => Assert.True(p.Modules.Count <= p.PanelCapacity));
+        }
+    }
+
+    /// <summary>Slot-aware layout on the LQSE-4A5 (6.6 A slot 1, 4.2 A other slots, 16 A total): circuits over
+    /// 4.2 A are spread across the reserved modules instead of stacked into red slots. The module count is
+    /// always the count step's (rearrange, never grow).</summary>
+    public class SlotAwareLayoutTests
+    {
+        private static PanelAllocationResult Build(params double[] amps)
+            => PanelAllocationService.BuildPanelBreakdown(
+                AmpAwareCharacterizationTests.Pool("ELV", amps), BrandConfig.Lutron).Result;
+
+        private static List<ModuleResult> Modules(params double[] amps)
+            => Build(amps).AllPanels.SelectMany(p => p.Modules).ToList();
+
+        [Fact]
+        public void TwoFiveAmp_SpreadAcrossReservedModules()
+            => Assert.Equal("1-A: 4A5[1,3,4,5] 4A5[2]", AmpAwareCharacterizationTests.Render(Build(5, 5, 1, 1, 1)));
+
+        [Fact]
+        public void SevenAndFive_OnlyTheSevenIsRed()
+        {
+            var mods = Modules(7, 5, 1, 1, 1);
+            Assert.Equal(2, mods.Count);
+            var o = Assert.Single(mods.SelectMany(m => m.Overloads));
+            Assert.Equal(OverloadKind.Slot, o.Kind);
+            Assert.Equal(0, o.SlotIndex);
+            Assert.Equal("1", o.CircuitNumber);
+        }
+
+        [Fact]
+        public void TwoFiveAmp_OneReserved_StaysRed_NoModuleAdded()
+        {
+            var m = Assert.Single(Modules(5, 5, 1, 1));
+            Assert.True(m.IsOverloaded);
+        }
+
+        [Fact]
+        public void SixFiveAmp_TwoRedModules_FourRedSlots()
+        {
+            var mods = Modules(5, 5, 5, 5, 5, 5);
+            Assert.Equal(2, mods.Count);
+            Assert.All(mods, m => Assert.True(m.IsOverloaded));
+            Assert.Equal(4, mods.Sum(m => m.Overloads.Count));
+        }
+
+        [Fact]
+        public void SevenPlusThreeLight_OneRedModule()
+        {
+            var m = Assert.Single(Modules(7, 1, 1, 1));
+            Assert.True(m.IsOverloaded);
+        }
+
+        [Fact]
+        public void TwoSeven_OneModule_BothRowsRed_NoEmptyModule()
+        {
+            var m = Assert.Single(Modules(7, 7));
+            Assert.Equal(new[] { 0, 1 }, m.Overloads.Select(o => o.SlotIndex));
+        }
+    }
+
+    /// <summary>ModuleResult.Overloads, filled by the allocator: the one record of why a module is red.</summary>
+    public class ModuleOverloadTests
+    {
+        private static List<ZonesCircuitData> Pool(string type, params double[] amps)
+            => AmpAwareCharacterizationTests.Pool(type, amps);
+
+        [Fact]
+        public void SlotEntry_AfterPromotion()
+        {
+            var m = PanelAllocationService.BuildModules("ELV", Pool("ELV", 5, 5, 1, 1), 1, 4, BrandConfig.Lutron).Single();
+            var o = Assert.Single(m.Overloads);
+            Assert.Equal(OverloadKind.Slot, o.Kind);
+            Assert.Equal(1, o.SlotIndex);
+            Assert.Equal("2", o.CircuitNumber);
+            Assert.Equal(5.0, o.Amps, precision: 6);
+            Assert.Equal(4.2, o.Limit, precision: 6);
+        }
+
+        [Fact]
+        public void TotalEntry_OnlyWhenBudgetLeavesCircuitOrder()
+        {
+            var m = PanelAllocationService.BuildModules("ELV", Pool("ELV", 4.2, 4.2, 4.2, 4.2), 1, 4, BrandConfig.Lutron).Single();
+            var o = Assert.Single(m.Overloads);
+            Assert.Equal(OverloadKind.Total, o.Kind);
+            Assert.Equal(16.8, o.Amps, precision: 6);
+            Assert.Equal(16.0, o.Limit, precision: 6);
+        }
+
+        [Fact]
+        public void CleanPaddingCrestronAndDali_HaveNoOverloads()
+        {
+            var clean = PanelAllocationService.BuildModules("ELV", Pool("ELV", 1, 1), 2, 4, BrandConfig.Lutron);
+            Assert.Equal(2, clean.Count);   // one clean + one padding
+            Assert.All(clean, m => Assert.Empty(m.Overloads));
+
+            var crestron = PanelAllocationService.BuildModules("ELV", Pool("ELV", 20), 1, 8, BrandConfig.Crestron);
+            Assert.Empty(Assert.Single(crestron).Overloads);
+
+            var dali = new Dictionary<int, IReadOnlyList<DaliPanelModule>>
+            {
+                { 1, new[] { new DaliPanelModule("L1", 70) } }
+            };
+            var result = PanelAllocationService.BuildPanelBreakdown(Pool("ELV", 1), BrandConfig.Lutron,
+                daliModulesByZone: dali).Result;
+            var daliMod = result.AllPanels.SelectMany(p => p.Modules).Single(m => m.OrderedBySubsystem);
+            Assert.True(daliMod.IsOverloaded);   // its own 64-load cap, unchanged
+            Assert.Empty(daliMod.Overloads);
+        }
+
+        [Fact]
+        public void IsOverloaded_MatchesOverloads()
+        {
+            foreach (var amps in new[] { new double[] { 5, 5, 1, 1 }, new double[] { 1, 1 }, new double[] { 7 }, new double[] { 4.2, 4.2, 4.2, 4.2 } })
+                foreach (var m in PanelAllocationService.BuildModules("ELV", Pool("ELV", amps), 1, 4, BrandConfig.Lutron))
+                    Assert.Equal(m.Overloads.Count > 0, m.IsOverloaded);
+        }
+
+        [Fact]
+        public void DescribeAndSummary_InvariantCulture()
+        {
+            var saved = System.Globalization.CultureInfo.CurrentCulture;
+            try
+            {
+                System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("de-DE");
+                var m = new ModuleResult();
+                m.Overloads.Add(new ModuleOverload { Kind = OverloadKind.Slot, SlotIndex = 1, CircuitNumber = "14", Amps = 5.0, Limit = 4.2 });
+                m.Overloads.Add(new ModuleOverload { Kind = OverloadKind.Total, SlotIndex = -1, Amps = 16.8, Limit = 16.0 });
+
+                Assert.Equal("Slot 2 (ckt 14): 5.0 A > 4.2 A", m.Overloads[0].Describe());
+                Assert.Equal("Total: 16.8 A > 16 A", m.Overloads[1].Describe());
+                Assert.Equal("Slot 2 (ckt 14): 5.0 A > 4.2 A\nTotal: 16.8 A > 16 A", m.OverloadSummary);
+                Assert.Equal("", new ModuleResult().OverloadSummary);
+            }
+            finally
+            {
+                System.Globalization.CultureInfo.CurrentCulture = saved;
+            }
+        }
+    }
 }

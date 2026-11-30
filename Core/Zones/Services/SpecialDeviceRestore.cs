@@ -3,14 +3,15 @@ using System.Collections.Generic;
 using System.Linq;
 using TurboSuite.Zones.Models;
 
-namespace TurboSuite.Docs.Services;
+namespace TurboSuite.Zones.Services;
 
 /// <summary>
 /// Restores the designer's per-panel LV-compartment device choices (saved in TurboZones) onto a freshly
-/// built allocation, so both TurboDocs surfaces that re-derive the breakdown — the Control BOM and the
-/// Panel Schedule — show the interfaces the designer actually placed, not the "Empty" defaults
-/// <c>BuildPanelBreakdown</c> seeds. One helper so the two cannot drift on how a saved selection maps back
-/// onto a panel (the "#2" key for the dual LV21 compartment being the easy thing to get subtly different).
+/// built allocation, so every surface that re-derives the breakdown (<c>ControlAllocationSource.Build</c>,
+/// which feeds the Control BOM and the Panel Schedule) shows the interfaces the designer actually placed,
+/// not the "Empty" defaults <c>BuildPanelBreakdown</c> seeds. One helper so no two callers can drift on
+/// how a saved selection maps back onto a panel (the "#2" key for the dual LV21 compartment being the
+/// easy thing to get subtly different).
 /// </summary>
 public static class SpecialDeviceRestore
 {

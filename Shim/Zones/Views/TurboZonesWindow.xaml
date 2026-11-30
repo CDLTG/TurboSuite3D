@@ -593,23 +593,29 @@
                                                                                                     </Style>
                                                                                                 </Border.Style>
                                                                                                 <Border.ToolTip>
-                                                                                                    <TextBlock>
-                                                                                                        <Run Text="{Binding PartNumber, Mode=OneWay}"/>
-                                                                                                        <Run Text=" ("/>
-                                                                                                        <Run Text="{Binding TypeLabel, Mode=OneWay}"/>
-                                                                                                        <Run Text=")"/>
-                                                                                                        <LineBreak/>
-                                                                                                        <Run Text="Circuits: "/>
-                                                                                                        <Run Text="{Binding CircuitNumbersDisplay, Mode=OneWay}"/>
-                                                                                                        <LineBreak/>
-                                                                                                        <Run Text="{Binding UsedSlots, Mode=OneWay}"/>
-                                                                                                        <Run Text="/"/>
-                                                                                                        <Run Text="{Binding ModuleCapacity, Mode=OneWay}"/>
-                                                                                                        <Run Text=" slots used"/>
-                                                                                                        <LineBreak/>
-                                                                                                        <Run Text="Total: "/>
-                                                                                                        <Run Text="{Binding TotalAmps, Mode=OneWay, StringFormat={}{0:0.0} A}"/>
-                                                                                                    </TextBlock>
+                                                                                                    <StackPanel>
+                                                                                                        <TextBlock>
+                                                                                                            <Run Text="{Binding PartNumber, Mode=OneWay}"/>
+                                                                                                            <Run Text=" ("/>
+                                                                                                            <Run Text="{Binding TypeLabel, Mode=OneWay}"/>
+                                                                                                            <Run Text=")"/>
+                                                                                                            <LineBreak/>
+                                                                                                            <Run Text="Circuits: "/>
+                                                                                                            <Run Text="{Binding CircuitNumbersDisplay, Mode=OneWay}"/>
+                                                                                                            <LineBreak/>
+                                                                                                            <Run Text="{Binding UsedSlots, Mode=OneWay}"/>
+                                                                                                            <Run Text="/"/>
+                                                                                                            <Run Text="{Binding ModuleCapacity, Mode=OneWay}"/>
+                                                                                                            <Run Text=" slots used"/>
+                                                                                                            <LineBreak/>
+                                                                                                            <Run Text="Total: "/>
+                                                                                                            <Run Text="{Binding TotalAmps, Mode=OneWay, StringFormat={}{0:0.0} A}"/>
+                                                                                                        </TextBlock>
+                                                                                                        <!-- Why it's red: each overload the allocator recorded (ModuleResult.Overloads). -->
+                                                                                                        <TextBlock Text="{Binding OverloadSummary, Mode=OneWay}"
+                                                                                                                   FontWeight="Bold" Foreground="#CC0000"
+                                                                                                                   Visibility="{Binding HasOverloads, Mode=OneWay, Converter={StaticResource BoolToVisibility}}"/>
+                                                                                                    </StackPanel>
                                                                                                 </Border.ToolTip>
                                                                                                 <StackPanel HorizontalAlignment="Center"
                                                                                                            VerticalAlignment="Center">

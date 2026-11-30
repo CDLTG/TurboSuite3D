@@ -6,10 +6,7 @@ using System.Windows.Interop;
 using Autodesk.Revit.Attributes;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.UI;
-using TurboSuite.Dali.Input;
-using TurboSuite.Dali.Services;
 using TurboSuite.Dali.ViewModels;
-using TurboSuite.Dmx.Services;
 using TurboSuite.Shared.Services;
 using TurboSuite.Zones.Models;
 using TurboSuite.Zones.Services;
@@ -112,20 +109,15 @@ namespace TurboSuite.Zones
                 // What the control subsystems report they need. Read once, here, for the same reason
                 // the keypad counts are: the Core VM cannot touch Revit synchronously. TurboDMX solves
                 // its own design, so the interface count on the BOM is channel math, not a dropdown.
-                var subsystemDemands = new List<ControlSubsystemDemand>
-                {
-                    new DmxDemandProvider(doc).GetDemand(),
-                    new ShadeDemandProvider(doc).GetDemand(),
-                    new DaliDemandProvider(doc).GetDemand()
-                };
+                // Same list (and DALI map below) the TurboDocs Control BOM and Panel Schedule read, via the
+                // one allocation source, so the window and the issued documents cannot disagree.
+                var subsystemDemands = ControlAllocationSource.CollectDemands(doc);
 
                 // DALI *placement* half — read once at open, same rule as the demands and keypad counts. Loop
                 // DECLARATION moved to the standalone TurboDALI command; TurboZones is now a pure consumer of
                 // the persisted DALI state. The order/link budget rides subsystemDemands above; this is the
                 // zone→module map the persisted loop assignments already imply for the panel breakdown.
-                var daliLoadsByZone = DaliDemandProvider.CountDaliLoadsByZone(doc, out _);
-                var savedDaliState = DaliStorageService.Load(doc);
-                var daliModulesByZone = DaliPlacementMapper.Build(savedDaliState.Loops, daliLoadsByZone).ByZone;
+                var daliModulesByZone = ControlAllocationSource.LoadDaliModulesByZone(doc);
 
                 // Shade panels are drawn per location in the Panel Breakdown from the same per-location
                 // tallies the shade demand/BOM is built from — read once here (Core VM can't touch Revit).

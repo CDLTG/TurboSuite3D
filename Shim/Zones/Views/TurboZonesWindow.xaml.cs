@@ -105,6 +105,9 @@ namespace TurboSuite.Zones.Views
     {
         private static readonly SolidColorBrush ELVBrush = new SolidColorBrush(Color.FromRgb(0x8F, 0xAD, 0xD6));
         private static readonly SolidColorBrush ZeroTenBrush = new SolidColorBrush(Color.FromRgb(0xE0, 0xA8, 0x70));
+        // The 20 A 0-10V/switching module the allocator swaps in for a 4T5 with a >5 A load: a darker shade
+        // of the 0-10V orange, so it reads as "the same module, heavier".
+        private static readonly SolidColorBrush ZeroTen20ABrush = new SolidColorBrush(Color.FromRgb(0xC0, 0x78, 0x30));
         private static readonly SolidColorBrush RelayBrush = new SolidColorBrush(Color.FromRgb(0x7C, 0xC4, 0xA0));
         private static readonly SolidColorBrush DaliBrush = new SolidColorBrush(Color.FromRgb(0x95, 0x75, 0xCD));
         private static readonly SolidColorBrush UnknownBrush = new SolidColorBrush(Color.FromRgb(0x99, 0x99, 0x99));
@@ -114,6 +117,10 @@ namespace TurboSuite.Zones.Views
         public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
         {
             string pn = (value as string)?.ToUpperInvariant() ?? "";
+
+            // 20 A 0-10V / switching module (LQSE-4T20). Doesn't contain "4T5", so order isn't load-bearing.
+            if (pn.Contains("4T20"))
+                return ZeroTen20ABrush;
 
             // 0-10V / universal-dimming modules
             if (pn.Contains("4T5") || pn.Contains("DIMFLV") || pn.Contains("0-10V"))

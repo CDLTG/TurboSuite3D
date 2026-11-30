@@ -32,6 +32,8 @@ namespace TurboSuite.Tests.Docs
             {
                 foreach (var pn in brand.PanelPartNumbers.Values) parts.Add(pn);
                 foreach (var pn in brand.ModulePartNumbers.Values) parts.Add(pn);
+                if (brand.ModuleUpgrades != null)
+                    foreach (var pn in brand.ModuleUpgrades.Values) parts.Add(pn);
                 if (brand.SpecialDevices != null)
                     foreach (var pn in brand.SpecialDevices.Values) parts.Add(pn);
                 if (!string.IsNullOrEmpty(brand.PowerSupplyPartNumber)) parts.Add(brand.PowerSupplyPartNumber);

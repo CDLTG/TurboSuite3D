@@ -90,6 +90,10 @@ public class BomViewModel : ViewModelBase
     {
         if (_data == null) return;
 
+        // Overloaded modules are a prompt, never a block. Asked before the save dialog, so declining
+        // costs nothing. Default to No.
+        if (!ConfirmGenerateDespiteOverloads(_data.Overloads)) return;
+
         var saveDialog = new SaveFileDialog
         {
             Filter = "PDF Files|*.pdf",
@@ -129,5 +133,35 @@ public class BomViewModel : ViewModelBase
         {
             IsGenerating = false;
         }
+    }
+
+    /// <summary>Most overload lines the prompt lists before summarising the rest.</summary>
+    private const int MaxOverloadLines = 15;
+
+    /// <summary>
+    /// When the allocation the BOM was built from has amp overloads, lists them (the same lines the tiles and
+    /// the Panel Schedule show) and asks whether to generate anyway. True to continue.
+    /// </summary>
+    private static bool ConfirmGenerateDespiteOverloads(System.Collections.Generic.IReadOnlyList<string> overloads)
+    {
+        if (overloads == null || overloads.Count == 0) return true;
+
+        int n = overloads.Count;
+        var body = new System.Text.StringBuilder();
+        body.Append(n).Append(" module").Append(n == 1 ? "" : "s").AppendLine(" overloaded:");
+        foreach (var line in overloads.Take(MaxOverloadLines))
+            body.AppendLine(line);
+        if (n > MaxOverloadLines)
+            body.Append("…and ").Append(n - MaxOverloadLines).AppendLine(" more");
+        body.AppendLine();
+        body.Append("Generate the bill of materials anyway?");
+
+        var answer = System.Windows.MessageBox.Show(
+            body.ToString(),
+            "TurboDocs — Overloaded modules",
+            System.Windows.MessageBoxButton.YesNo,
+            System.Windows.MessageBoxImage.Warning,
+            System.Windows.MessageBoxResult.No);
+        return answer == System.Windows.MessageBoxResult.Yes;
     }
 }

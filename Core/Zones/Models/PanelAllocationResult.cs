@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Globalization;
 using System.Linq;
 
 namespace TurboSuite.Zones.Models
@@ -271,8 +272,25 @@ namespace TurboSuite.Zones.Models
             return 2;
         }
 
-        /// <summary>True if any slot or the module total exceeds amp limits.</summary>
+        /// <summary>True if any slot or the module total exceeds amp limits. For an amp-limited module this
+        /// is exactly <c>Overloads.Count &gt; 0</c>; a DALI module sets it from its 64-load cap instead.</summary>
         public bool IsOverloaded { get; set; }
+
+        /// <summary>
+        /// Why this module is red: each slot over its limit and, last, the module total when over. Written
+        /// once by the allocator (<see cref="ModuleAmpLimits.Overloads"/>), so the tile, the Panel Schedule
+        /// and the BOM prompt flag exactly the same things. Empty for clean, padding, count-based (Crestron)
+        /// and DALI modules. In-memory only, never persisted.
+        /// </summary>
+        public List<ModuleOverload> Overloads { get; set; } = new List<ModuleOverload>();
+
+        /// <summary>Each overload's <see cref="ModuleOverload.Describe"/>, one per line; empty when clean.
+        /// The tile tooltip binds to it.</summary>
+        public string OverloadSummary => string.Join("\n", Overloads.Select(o => o.Describe()));
+
+        /// <summary>True when there is an amp overload to explain. Not <see cref="IsOverloaded"/>: a DALI
+        /// module is red from its load cap with nothing in <see cref="Overloads"/>.</summary>
+        public bool HasOverloads => Overloads.Count > 0;
 
         public double TotalAmps => SlotAmps.Sum();
 
@@ -286,6 +304,45 @@ namespace TurboSuite.Zones.Models
         /// its loop (via <see cref="CircuitNumbers"/>), not by circuits.
         /// </summary>
         public bool OrderedBySubsystem { get; set; }
+    }
+
+    public enum OverloadKind
+    {
+        /// <summary>One output over its slot limit.</summary>
+        Slot,
+        /// <summary>The module over its total limit.</summary>
+        Total
+    }
+
+    /// <summary>One amp overload on a module: a slot over its limit, or the module total over its limit.</summary>
+    public class ModuleOverload
+    {
+        public OverloadKind Kind { get; set; }
+
+        /// <summary>0-based slot (0 = slot 1); -1 for <see cref="OverloadKind.Total"/>.</summary>
+        public int SlotIndex { get; set; }
+
+        /// <summary>The circuit in the slot (slot entries only).</summary>
+        public string CircuitNumber { get; set; }
+
+        public double Amps { get; set; }
+        public double Limit { get; set; }
+
+        /// <summary>
+        /// The one text form, shared by the tile tooltip and the TurboDocs prompt: <c>Slot 2 (ckt 14): 5.0 A
+        /// &gt; 4.2 A</c> or <c>Total: 16.8 A &gt; 16 A</c>. Invariant culture, so a comma-decimal machine
+        /// still prints <c>5.0</c>.
+        /// </summary>
+        public string Describe()
+        {
+            if (Kind == OverloadKind.Total)
+                return string.Format(CultureInfo.InvariantCulture, "Total: {0:0.0} A > {1:0.#} A", Amps, Limit);
+
+            string slot = string.IsNullOrEmpty(CircuitNumber)
+                ? string.Format(CultureInfo.InvariantCulture, "Slot {0}", SlotIndex + 1)
+                : string.Format(CultureInfo.InvariantCulture, "Slot {0} (ckt {1})", SlotIndex + 1, CircuitNumber);
+            return string.Format(CultureInfo.InvariantCulture, "{0}: {1:0.0} A > {2:0.#} A", slot, Amps, Limit);
+        }
     }
 
     public class PanelSizeOption

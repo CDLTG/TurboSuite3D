@@ -49,6 +49,7 @@ public static class ControlCutSheetUrlResolver
             // Lutron — DIN power/dimming modules
             ["LQSE-4A5-120-D"] = Lutron + "3691126_eng.pdf",
             ["LQSE-4T5-120-D"] = Lutron + "3691054_eng.pdf",
+            ["LQSE-4T20-120-D"] = Lutron + "3691278_eng.pdf",  // auto-upgrade of a 4T5 with a >5 A load
             ["LQSE-4S8-120-D"] = Lutron + "3691060_eng.pdf",
             ["LQSE2-1DALUNV-D"] = Lutron + "3691342_eng.pdf", // DALI (experimental; dev/test builds)
 

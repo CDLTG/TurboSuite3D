@@ -113,6 +113,8 @@ Hierarchical structure per panel:
 - **Panel header** (dark band) — panel name, part number in brackets, total panel wattage
 - **Module sections** (boxed) — module number, part number, total module wattage in header; per-slot load rows underneath with empty slots marked "— spare —"
 
+**Overload flags** come from the allocator, never re-judged here: a row is red (bold red on pale red) when `ModuleResult.Overloads` has a slot entry for it, and a module over its **total** amp limit gets a pale red header, red text and a ` — exceeds {limit} A module total ({total} A)` suffix (` — over {limit} A total` when the long form would collide with the watts label; `ModuleTotalOverload`). Load names and displayed watts still resolve through the circuit-number lookup, which is first-wins on a duplicate number; the flags never do.
+
 Five-column table per module: **# | Load | Ckt | Dimming | Watts**
 
 The **Dimming** column reports the slot's **load** protocol, not the module's type — the module header already names the module. These differ whenever the protocol→module map is not the identity: an MLV load on an `LQSE-4A5` reads `MLV`, because forward vs. reverse phase is a per-output decision that printing `ELV` on every slot would erase. Values come from `ModuleResult.SlotProtocols`, captured during allocation (parallel to `CircuitNumbers`, so slot-1 promotion reorders both together) rather than looked up by circuit number, which Revit does not guarantee unique.
@@ -131,7 +133,7 @@ The outputs come from the shade circuits themselves, bucketed into panels of ten
 
 ### Data Source
 
-Re-derives the panel breakdown **exactly as the Control BOM does**, so the two never disagree about what a panel holds: `PanelAllocationService.BuildPanelBreakdown` with saved TurboZones settings (brand, panel size overrides) plus the control-subsystem demands (`SubsystemDemandCollector` — DMX/shades/DALI), the DALI placement map (`DaliPlacementMapper`), and the shade circuits (`ShadeCircuitCollectorService`, which drive the shade pages' rows), then `SpecialDeviceRestore` reapplies the saved LV-compartment device choices. Circuit wattage is read from `RBS_ELEC_APPARENT_LOAD`.
+Built from `ControlAllocationSource.Build` (`Shim/Zones/Services`), the **same** re-derivation the Control BOM uses and the TurboZones window reads its inputs through, so none of them can disagree about what a panel holds: `PanelAllocationService.BuildPanelBreakdown` with saved TurboZones settings (brand via `BrandConfig.Resolve`, panel size overrides, the Relay+0-10V flag) plus the control-subsystem demands (`CollectDemands` — DMX/shades/DALI), the DALI placement map (`LoadDaliModulesByZone`), and the shade circuits (`ShadeCircuitCollectorService`, which drive the shade pages' rows), then `SpecialDeviceRestore` (Core) reapplies the saved LV-compartment device choices. Circuit wattage is read from `RBS_ELEC_APPARENT_LOAD`.
 
 ## Power Supplies Tab
 
@@ -192,7 +194,9 @@ Three-column table: **Qty | Part Number | Description**, grouped by category wit
 
 ### Data Source
 
-Re-derives the panel breakdown using `PanelAllocationService.BuildPanelBreakdown` with saved TurboZones settings (brand, panel size overrides, special device selections) from ExtensibleStorage. Also collects keypad counts and hybrid repeater info from the Revit model. Line items come from `Core/Zones/Services/ControlBomBuilder.cs` — literally the same builder the TurboZones Panel Breakdown tab uses, not a parallel implementation of it. The only difference is `BomAudience.IssuedDocument`, which drops zero-quantity lines and their orphaned headers and prints no design-state commentary; quantities are identical either way.
+Built from `ControlAllocationSource.Build`, the same re-derivation the Panel Schedule uses (DALI placement included, so the panel count and the 4T20/4T5 split match the TurboZones window). Also collects keypad counts and hybrid repeater info from the Revit model. Line items come from `Core/Zones/Services/ControlBomBuilder.cs` — literally the same builder the TurboZones Panel Breakdown tab uses, not a parallel implementation of it. The only difference is `BomAudience.IssuedDocument`, which drops zero-quantity lines and their orphaned headers and prints no design-state commentary; quantities are identical either way.
+
+**Overload prompt.** When the allocation has amp-overloaded modules, Generate first shows a Yes/No warning (default No) listing each one as `1-A, Module #2 (LQSE-4A5-120-D): Slot 2 (ckt 5): 5.0 A > 4.2 A` (`OverloadReport`, the same overloads the tiles and Panel Schedule show; `Module #N` matches the schedule page; capped at 15 lines plus `…and N more`). It is asked before the save dialog and never blocks: Yes continues, No generates nothing. DALI over-cap modules are left to their own BOM diagnostic.
 
 **Quantities reflect the design, not the recommendation.** Processor (and power supply) counts follow what the designer placed in TurboZones compartments — so a job with no processor sited produces no Processors section at all, rather than an order for a processor nobody assigned. If that looks wrong, the fix is in the TurboZones Panel Breakdown, which flags the shortfall; this PDF reports it faithfully.
 

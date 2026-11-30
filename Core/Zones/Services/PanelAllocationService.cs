@@ -691,10 +691,20 @@ namespace TurboSuite.Zones.Services
         }
 
         /// <summary>
-        /// Amp-aware allocation. Tries circuit-number-order packing first so the natural
-        /// reading order is preserved; only falls back to FFD bin-packing when the simple
-        /// path produces overloaded modules AND FFD gives a better result (fewer modules,
-        /// or fewer overloads). Each bin gets slot-1 promotion for any over-default circuit.
+        /// Amp-aware allocation: chooses a layout for this panel's slice of one dimming type, inside the
+        /// module count the count step reserved for the panel (<paramref name="moduleCount"/>).
+        ///
+        /// <b>Rearrange, never grow.</b> Candidates are filtered to that budget and the result is padded to
+        /// it, so the module count is exactly the count step's (total-only FFD, unchanged). Within it the
+        /// rule is: fewest red (<see cref="ModuleAmpLimits.OverloadCount"/> — red slots plus over-total
+        /// modules, so a needlessly red circuit always loses), then fewest upgrade parts (4T20), then
+        /// preference order: circuit order (the readable layout), the fewest-upgrade layout, slot-aware
+        /// FFD, total-only FFD. Circuit order and total-only FFD are both today's candidates, so the result
+        /// is never redder than before; a load that cannot be laid out clean in the budget stays red, for
+        /// the designer.
+        ///
+        /// Each bin's part is resolved per bin: the brand's upgrade part (LQSE-4T5 → LQSE-4T20) exactly
+        /// when the base part would show a slot overload. A bin over only its total keeps the base part.
         /// </summary>
         private static List<ModuleResult> BuildModulesAmpAware(
             string dimmingType,
@@ -702,41 +712,60 @@ namespace TurboSuite.Zones.Services
             int moduleCount,
             int moduleCapacity,
             BrandConfig brand,
-            ModuleAmpLimits limits)
+            ModuleAmpLimits baseLimits)
         {
-            string partNumber = brand.GetModulePartNumber(dimmingType);
-            double voltage = limits.Voltage <= 0 ? 120.0 : limits.Voltage;
+            string basePart = brand.GetModulePartNumber(dimmingType);
+            double voltage = baseLimits.Voltage <= 0 ? 120.0 : baseLimits.Voltage;
+
+            string upPart = brand.GetUpgradePartNumber(basePart);
+            var upLimits = upPart != null ? brand.GetAmpLimits(upPart) : null;
+            if (upLimits == null) upPart = null;
+
+            var resolve = PartResolver(basePart, baseLimits, upPart, upLimits);
 
             var withAmps = circuits
                 .Select(c => (Circuit: c, Amps: c.ApparentLoadVA / voltage))
                 .ToList();
 
-            var sequentialBins = PackSequentialBins(withAmps, moduleCapacity);
-            var sequentialModules = BinsToModules(sequentialBins, dimmingType, partNumber, moduleCapacity, limits);
-            int sequentialOverloads = sequentialModules.Count(m => m.IsOverloaded);
-
-            List<ModuleResult> chosen = sequentialModules;
-            if (sequentialOverloads > 0)
+            // Candidates in preference order (the last tie-break).
+            var candidates = new List<List<List<(ZonesCircuitData Circuit, double Amps)>>>
             {
-                var ffdBins = PackFfdBins(withAmps, moduleCapacity, limits);
-                var ffdModules = BinsToModules(ffdBins, dimmingType, partNumber, moduleCapacity, limits);
-                int ffdOverloads = ffdModules.Count(m => m.IsOverloaded);
+                PackSequentialBins(withAmps, moduleCapacity)
+            };
+            if (upPart != null && withAmps.Any(x => baseLimits.IsSlotOver(0, x.Amps)))
+                candidates.Add(PackUpgradeBins(withAmps, moduleCapacity, baseLimits, upLimits, resolve));
+            candidates.Add(PackFfdBins(withAmps, moduleCapacity,
+                (bin, item) => resolve(Append(bin, item)).Limits.FitsSlots(bin, item, moduleCapacity)));
+            candidates.Add(PackFfdBins(withAmps, moduleCapacity,
+                (bin, item) => baseLimits.FitsTotal(bin, item, moduleCapacity)));
 
-                // Prefer FFD only when it actually helps — fewer modules, or same module
-                // count with fewer overloads. Otherwise keep the readable sequential layout.
-                bool ffdBetter = ffdModules.Count < sequentialModules.Count
-                    || (ffdModules.Count == sequentialModules.Count && ffdOverloads < sequentialOverloads);
-                if (ffdBetter)
-                    chosen = ffdModules;
+            // Circuit order is the densest layout by count, and the panel's slice was cut to fit its share,
+            // so it is always eligible; the Max only guards a direct caller handing in a smaller budget.
+            int budget = Math.Max(moduleCount, candidates[0].Count);
+
+            List<ModuleResult> chosen = null;
+            int bestRed = int.MaxValue, bestUpgrades = int.MaxValue;
+            foreach (var bins in candidates)
+            {
+                if (bins.Count > budget) continue;
+                var modules = BinsToModules(bins, dimmingType, moduleCapacity, resolve);
+                int red = modules.Sum(m => m.Overloads.Count);
+                int upgrades = upPart == null ? 0 : modules.Count(m => m.PartNumber == upPart);
+                if (red < bestRed || (red == bestRed && upgrades < bestUpgrades))
+                {
+                    chosen = modules;
+                    bestRed = red;
+                    bestUpgrades = upgrades;
+                }
             }
 
-            // Pad with empty modules if the allocator reserved extra capacity (spare %).
+            // Pad with empty base-part modules to the reserved share (spare %, or amp headroom).
             while (chosen.Count < moduleCount)
             {
                 chosen.Add(new ModuleResult
                 {
                     DimmingType = dimmingType,
-                    PartNumber = partNumber,
+                    PartNumber = basePart,
                     ModuleCapacity = moduleCapacity
                 });
             }
@@ -745,10 +774,32 @@ namespace TurboSuite.Zones.Services
         }
 
         /// <summary>
+        /// The per-bin part resolver: the upgrade part and its limits exactly when the base part would show
+        /// a slot overload for these amps, else the base part. Order-independent (promotion is applied
+        /// inside <see cref="ModuleAmpLimits.HasSlotOverload"/>).
+        /// </summary>
+        internal static Func<IReadOnlyList<double>, (string Part, ModuleAmpLimits Limits)> PartResolver(
+            string basePart, ModuleAmpLimits baseLimits, string upPart, ModuleAmpLimits upLimits)
+            => amps => upPart != null && upLimits != null && baseLimits.HasSlotOverload(amps)
+                ? (upPart, upLimits)
+                : (basePart, baseLimits);
+
+        private static IReadOnlyList<double> Append(IReadOnlyList<double> bin, double item)
+        {
+            var list = new List<double>(bin.Count + 1);
+            for (int i = 0; i < bin.Count; i++) list.Add(bin[i]);
+            list.Add(item);
+            return list;
+        }
+
+        private static List<double> AmpsOf(List<(ZonesCircuitData Circuit, double Amps)> bin)
+            => bin.Select(b => b.Amps).ToList();
+
+        /// <summary>
         /// Packs circuits in their incoming (circuit-number) order, capping each bin at
         /// the module slot count. Does NOT enforce amp limits — overflows are flagged later.
         /// </summary>
-        private static List<List<(ZonesCircuitData Circuit, double Amps)>> PackSequentialBins(
+        internal static List<List<(ZonesCircuitData Circuit, double Amps)>> PackSequentialBins(
             List<(ZonesCircuitData Circuit, double Amps)> items, int moduleCapacity)
         {
             var bins = new List<List<(ZonesCircuitData Circuit, double Amps)>>();
@@ -762,25 +813,66 @@ namespace TurboSuite.Zones.Services
         }
 
         /// <summary>
-        /// First-fit-decreasing: sort by amps desc, place each in the first bin with both
-        /// slot room and amp room. Minimizes module count when wattage is binding.
+        /// First-fit-decreasing: amps descending (stable, so equal loads keep circuit order), each item
+        /// into the first bin where <paramref name="fits"/>(bin amps, item amps), else a new bin. One
+        /// packer for every caller — the count step and each layout candidate differ only in the fit.
         /// </summary>
-        private static List<List<(ZonesCircuitData Circuit, double Amps)>> PackFfdBins(
+        internal static List<List<(ZonesCircuitData Circuit, double Amps)>> PackFfdBins(
             List<(ZonesCircuitData Circuit, double Amps)> items,
-            int moduleCapacity, ModuleAmpLimits limits)
+            int moduleCapacity,
+            Func<IReadOnlyList<double>, double, bool> fits)
         {
-            const double Eps = 1e-9;
             var sorted = items.OrderByDescending(x => x.Amps).ToList();
             var bins = new List<List<(ZonesCircuitData Circuit, double Amps)>>();
+            var binAmps = new List<List<double>>();
             foreach (var item in sorted)
+            {
+                bool placed = false;
+                for (int b = 0; b < bins.Count; b++)
+                {
+                    if (fits(binAmps[b], item.Amps))
+                    {
+                        bins[b].Add(item);
+                        binAmps[b].Add(item.Amps);
+                        placed = true;
+                        break;
+                    }
+                }
+                if (!placed)
+                {
+                    bins.Add(new List<(ZonesCircuitData Circuit, double Amps)> { item });
+                    binAmps.Add(new List<double> { item.Amps });
+                }
+            }
+            return bins;
+        }
+
+        /// <summary>
+        /// The fewest-upgrade layout. Heavy circuits (over the base part's slot 1, so no base slot can hold
+        /// one) cluster onto as few upgrade modules as fit; light circuits then backfill in circuit order,
+        /// first-fit across all bins (heavy bins first), each fit judged against the part the bin would
+        /// resolve to; else a new bin. Bins are ordered by their lowest circuit number.
+        /// </summary>
+        internal static List<List<(ZonesCircuitData Circuit, double Amps)>> PackUpgradeBins(
+            List<(ZonesCircuitData Circuit, double Amps)> items,
+            int moduleCapacity,
+            ModuleAmpLimits baseLimits,
+            ModuleAmpLimits upLimits,
+            Func<IReadOnlyList<double>, (string Part, ModuleAmpLimits Limits)> resolve)
+        {
+            var heavy = items.Where(x => baseLimits.IsSlotOver(0, x.Amps)).ToList();
+            var light = items.Where(x => !baseLimits.IsSlotOver(0, x.Amps)).ToList();
+
+            var bins = PackFfdBins(heavy, moduleCapacity,
+                (bin, item) => upLimits.FitsSlots(bin, item, moduleCapacity));
+
+            foreach (var item in light)
             {
                 bool placed = false;
                 foreach (var bin in bins)
                 {
-                    double binAmps = 0;
-                    for (int i = 0; i < bin.Count; i++) binAmps += bin[i].Amps;
-                    if (bin.Count < moduleCapacity
-                        && binAmps + item.Amps <= limits.ModuleTotalAmpLimit + Eps)
+                    var amps = AmpsOf(bin);
+                    if (resolve(Append(amps, item.Amps)).Limits.FitsSlots(amps, item.Amps, moduleCapacity))
                     {
                         bin.Add(item);
                         placed = true;
@@ -790,35 +882,35 @@ namespace TurboSuite.Zones.Services
                 if (!placed)
                     bins.Add(new List<(ZonesCircuitData Circuit, double Amps)> { item });
             }
-            return bins;
+
+            return bins
+                .OrderBy(bin => bin
+                    .Select(b => b.Circuit.CircuitNumber)
+                    .OrderBy(n => n, NaturalStringComparer.OrdinalIgnoreCase)
+                    .First(), NaturalStringComparer.OrdinalIgnoreCase)
+                .ToList();
         }
 
         /// <summary>
-        /// Converts bins to <see cref="ModuleResult"/>s with circuit-number order within
-        /// each module, slot-1 promotion for any over-default circuit, and overload flag.
+        /// Converts bins to <see cref="ModuleResult"/>s: the part and limits <paramref name="resolve"/>
+        /// picks for each bin, circuit-number order within the module, slot-1 promotion by that part's
+        /// rule, and the overloads judged by that part's limits (<see cref="ModuleResult.Overloads"/>).
         /// </summary>
-        private static List<ModuleResult> BinsToModules(
+        internal static List<ModuleResult> BinsToModules(
             List<List<(ZonesCircuitData Circuit, double Amps)>> bins,
-            string dimmingType, string partNumber, int moduleCapacity, ModuleAmpLimits limits)
+            string dimmingType, int moduleCapacity,
+            Func<IReadOnlyList<double>, (string Part, ModuleAmpLimits Limits)> resolve)
         {
-            const double Eps = 1e-9;
             var modules = new List<ModuleResult>();
             foreach (var bin in bins)
             {
+                var (partNumber, limits) = resolve(AmpsOf(bin));
+
                 var ordered = bin
                     .OrderBy(b => b.Circuit.CircuitNumber, NaturalStringComparer.OrdinalIgnoreCase)
                     .ToList();
 
-                int slot1Idx = -1;
-                double slot1Amps = limits.DefaultSlotAmpLimit;
-                for (int i = 0; i < ordered.Count; i++)
-                {
-                    if (ordered[i].Amps > slot1Amps + Eps)
-                    {
-                        slot1Amps = ordered[i].Amps;
-                        slot1Idx = i;
-                    }
-                }
+                int slot1Idx = limits.PromotionIndex(ordered.Select(b => b.Amps).ToList());
                 if (slot1Idx > 0)
                 {
                     var promoted = ordered[slot1Idx];
@@ -833,61 +925,39 @@ namespace TurboSuite.Zones.Services
                     ModuleCapacity = moduleCapacity
                 };
 
-                bool overloaded = false;
-                double moduleTotal = 0;
                 for (int i = 0; i < ordered.Count; i++)
                 {
                     module.CircuitNumbers.Add(ordered[i].Circuit.CircuitNumber);
                     module.SlotAmps.Add(ordered[i].Amps);
                     module.SlotProtocols.Add(ordered[i].Circuit.DimmingProtocolDisplay);
                     module.SlotModuleTypes.Add(ordered[i].Circuit.DimmingType);
-                    moduleTotal += ordered[i].Amps;
-                    if (ordered[i].Amps > limits.GetSlotLimit(i) + Eps)
-                        overloaded = true;
                 }
-                if (moduleTotal > limits.ModuleTotalAmpLimit + Eps)
-                    overloaded = true;
 
-                module.IsOverloaded = overloaded;
+                foreach (var o in limits.Overloads(module.SlotAmps))
+                {
+                    if (o.Kind == OverloadKind.Slot)
+                        o.CircuitNumber = module.CircuitNumbers[o.SlotIndex];
+                    module.Overloads.Add(o);
+                }
+                module.IsOverloaded = module.Overloads.Count > 0;
                 modules.Add(module);
             }
             return modules;
         }
 
         /// <summary>
-        /// Simulates FFD bin-packing to count how many modules amps actually require.
-        /// Combined via Math.Max with the count-based result so we never go below today's
-        /// module count when amps fit comfortably.
+        /// The count step: how many modules the amps require, by total-only FFD at the base part's limits.
+        /// Combined via Math.Max with the count-based result so we never go below today's module count when
+        /// amps fit comfortably. Layouts rearrange within this count but never add to it.
         /// </summary>
-        private static int SimulateFfdModuleCount(
+        internal static int SimulateFfdModuleCount(
             List<ZonesCircuitData> circuits, int moduleCapacity, ModuleAmpLimits limits)
         {
             if (circuits.Count == 0) return 0;
             double voltage = limits.Voltage <= 0 ? 120.0 : limits.Voltage;
-            const double Eps = 1e-9;
-
-            var sorted = circuits
-                .Select(c => c.ApparentLoadVA / voltage)
-                .OrderByDescending(a => a)
-                .ToList();
-
-            var bins = new List<(int Count, double Amps)>();
-            foreach (double a in sorted)
-            {
-                bool placed = false;
-                for (int i = 0; i < bins.Count; i++)
-                {
-                    if (bins[i].Count < moduleCapacity
-                        && bins[i].Amps + a <= limits.ModuleTotalAmpLimit + Eps)
-                    {
-                        bins[i] = (bins[i].Count + 1, bins[i].Amps + a);
-                        placed = true;
-                        break;
-                    }
-                }
-                if (!placed) bins.Add((1, a));
-            }
-            return bins.Count;
+            var items = circuits.Select(c => (Circuit: c, Amps: c.ApparentLoadVA / voltage)).ToList();
+            return PackFfdBins(items, moduleCapacity,
+                (bin, item) => limits.FitsTotal(bin, item, moduleCapacity)).Count;
         }
 
         public static IEnumerable<(string PartNumber, int Count)> GroupModulesByPartNumber(

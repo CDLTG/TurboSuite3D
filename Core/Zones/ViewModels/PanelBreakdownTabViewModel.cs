@@ -245,9 +245,7 @@ namespace TurboSuite.Zones.ViewModels
             // Detach old panel event handlers
             DetachPanelHandlers();
 
-            _currentBrand = _selectedBrandName == "Crestron"
-                ? BrandConfig.Crestron
-                : BrandConfig.CreateLutron(_useDedicatedRelayModule);
+            _currentBrand = BrandConfig.Resolve(_selectedBrandName, _useDedicatedRelayModule);
 
             var circuitData = Circuits.Select(c => c.Data).ToList();
 

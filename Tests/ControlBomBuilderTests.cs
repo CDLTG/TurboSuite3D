@@ -1238,4 +1238,23 @@ namespace TurboSuite.Tests.Zones
             Assert.Equal("DIN Rail Power Supply with Wire Harnesses", supply.Description);
         }
     }
+    /// <summary>The 4T20 upgrade reaches the BOM through ModuleResult.PartNumber: a job with one heavy 0-10V
+    /// circuit orders one LQSE-4T20 beside the 4T5s, with its own description.</summary>
+    public class ControlBomUpgradeTests : ControlBomTestBase
+    {
+        [Fact]
+        public void HeavyCircuit_ListsBothParts_WithUpgradeDescription()
+        {
+            var circuits = AmpAwareCharacterizationTests.Pool("0-10V", 6, 1, 1, 1, 1, 1, 1, 1, 1);
+            var allocation = PanelAllocationService.BuildPanelBreakdown(circuits, Lutron).Result;
+
+            var modules = Section(Build(allocation.AllPanels, Lutron), "Modules");
+
+            var up = Assert.Single(modules, l => l.PartNumber == "LQSE-4T20-120-D");
+            Assert.Equal(1, up.Quantity);
+            Assert.Equal("DIN Rail Power Module 20A (0-10V and Switching)", up.Description);
+            var baseLine = Assert.Single(modules, l => l.PartNumber == "LQSE-4T5-120-D");
+            Assert.Equal(2, baseLine.Quantity);   // 9 circuits reserve 3 modules: one 4T20 + two 4T5
+        }
+    }
 }
