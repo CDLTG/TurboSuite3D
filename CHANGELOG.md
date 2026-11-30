@@ -7,6 +7,12 @@ Version numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ## [Unreleased]
 
+## [1.6.5] — 2026-11-30
+
+### Fixed
+- TurboDMX, TurboDALI, TurboName: saving keeps stored data that a newer TurboSuite version added, instead of deleting it. Takes effect once everyone is on this version.
+- TurboDALI: a later TurboSuite update, or a save from an older version, can no longer reset a locked job's numbering lock.
+
 ## [1.6.4] — 2026-11-25
 
 ### Added
@@ -411,6 +417,7 @@ See [README.md](README.md#installation).
 ### Security
 See [SECURITY.md](SECURITY.md).
 
+[1.6.5]: https://github.com/CDLTG/TurboSuite3D/releases/tag/v1.6.5
 [1.6.4]: https://github.com/CDLTG/TurboSuite3D/releases/tag/v1.6.4
 [1.6.3]: https://github.com/CDLTG/TurboSuite3D/releases/tag/v1.6.3
 [1.6.2]: https://github.com/CDLTG/TurboSuite3D/releases/tag/v1.6.2
