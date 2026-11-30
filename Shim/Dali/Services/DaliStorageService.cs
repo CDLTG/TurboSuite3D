@@ -20,10 +20,9 @@ namespace TurboSuite.Dali.Services
     /// later phases grow the payload via <c>PayloadVersion</c> — no new schema GUID per shape change. The
     /// <c>Control Zone</c> parameter is native (on the fixture); this schema only references zones by value.
     ///
-    /// This is a BRAND-NEW schema (its own GUID), not a change to an existing one — so no stale-cache
-    /// recovery drill applies (see CLAUDE.md "ExtensibleStorage Schema Changes"): there is nothing to
-    /// migrate, DALI storage simply did not exist before. Change this GUID only for a true ES field
-    /// add/remove; ordinary payload-shape growth bumps PayloadVersion instead.
+    /// Never change this schema's fields under its GUID — follow CLAUDE.md "ExtensibleStorage Schema
+    /// Changes". Payload-shape growth bumps PayloadVersion; an incompatible payload change also bumps
+    /// <c>StorageGeneration.Current</c>.
     /// </summary>
     public static class DaliStorageService
     {

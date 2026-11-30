@@ -23,8 +23,9 @@ namespace TurboSuite.Dmx.Services
     /// <c>Control Zone</c> instance parameter (native, on the tape) — this schema only references zones by
     /// their string value.
     ///
-    /// Schema GUID is versioned — change it ONLY for a true ES field add/remove (see CLAUDE.md
-    /// "ExtensibleStorage Schema Changes"); ordinary payload-shape growth bumps PayloadVersion instead.
+    /// Never change this schema's fields under its GUID — follow CLAUDE.md "ExtensibleStorage Schema
+    /// Changes". Payload-shape growth bumps PayloadVersion; an incompatible payload change also bumps
+    /// <c>StorageGeneration.Current</c>.
     /// </summary>
     public static class DmxStorageService
     {

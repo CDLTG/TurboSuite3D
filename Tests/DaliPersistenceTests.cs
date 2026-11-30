@@ -180,6 +180,72 @@ namespace TurboSuite.Tests.Dali
         }
 
         [Fact]
+        public void DiscardStaleSnapshot_KeepsANewerVersionBaseline()
+        {
+            // A future PayloadVersion bump must not make every unit-keyed lock look stale: the discard is
+            // pinned to the v4 re-anchor, not to whatever CurrentVersion is.
+            var state = new DaliModuleState
+            {
+                PayloadVersion = DaliPayload.CurrentVersion + 1,
+                Snapshot = new DaliSnapshotDto { NumberingState = "Locked" },
+            };
+
+            DaliPayload.DiscardStaleSnapshot(state);
+
+            Assert.NotNull(state.Snapshot);
+        }
+
+        [Theory]
+        // loaded, authored, hasSnapshot → written
+        [InlineData(2, 2, false, 2)]   // unlocked job stays at what the tab authors
+        [InlineData(2, 2, true, 4)]    // a lock lifts it to Current
+        [InlineData(3, 2, false, 3)]   // a pre-v4 payload (snapshot already discarded) isn't lowered
+        [InlineData(6, 2, true, 6)]    // a newer build's payload keeps its version through an older save
+        [InlineData(6, 2, false, 6)]
+        public void VersionForSave_NeverWritesBelowWhatWasLoaded(int loaded, int authored, bool hasSnapshot, int expected)
+        {
+            Assert.Equal(expected, DaliPayload.VersionForSave(loaded, authored, hasSnapshot));
+        }
+
+        [Fact]
+        public void OlderBuildSave_KeepsANewerBuildsLockAndFields()
+        {
+            // The downgrade-then-discard path: a newer build (v5) saved a locked job; an older (v4) build loads
+            // it, the tab rebuilds the loops, and it saves. The newer build must still see its lock and the
+            // per-loop field it added. Mirrors DaliLoopStore.Save's steps.
+            int newer = DaliPayload.CurrentVersion + 1;
+            string stored =
+                "{\"PayloadVersion\":" + newer + "," +
+                "\"Loops\":[{\"LoopId\":\"a\",\"Name\":\"Kitchen\",\"FutureLoop\":\"keep\"}]," +
+                "\"Snapshot\":{\"NumberingState\":\"Locked\",\"Units\":[{\"UnitKey\":\"u#1\",\"LoadNumber\":3}]}}";
+
+            // Older build: load, rebuild loops from the tab (no unknown fields), save.
+            var current = JsonSerializer.Deserialize<DaliModuleState>(stored, Options)!;
+            DaliPayload.DiscardStaleSnapshot(current);
+            var fromTab = new DaliModuleState
+            {
+                PayloadVersion = 2,
+                Loops = new List<DaliLoopDto> { new DaliLoopDto { LoopId = "a", Name = "Kitchen (renamed)" } },
+            };
+            TurboSuite.Shared.Storage.JsonExtensionCarry.CarryByKey(current.Loops, fromTab.Loops, l => l.LoopId);
+            current.Loops = fromTab.Loops;
+            current.PayloadVersion = DaliPayload.VersionForSave(current.PayloadVersion, fromTab.PayloadVersion, current.Snapshot != null);
+            string written = JsonSerializer.Serialize(current, Options);
+
+            // Newer build reloads.
+            var back = JsonSerializer.Deserialize<DaliModuleState>(written, Options)!;
+            DaliPayload.DiscardStaleSnapshot(back);
+
+            Assert.Equal(newer, back.PayloadVersion);
+            Assert.NotNull(back.Snapshot);
+            Assert.Equal("Locked", back.Snapshot!.NumberingState);
+            Assert.Equal(3, Assert.Single(back.Snapshot.Units).LoadNumber);
+            var loop = Assert.Single(back.Loops);
+            Assert.Equal("Kitchen (renamed)", loop.Name);                       // the older build's edit landed
+            Assert.Equal("keep", loop.ExtensionData!["FutureLoop"].GetString()); // and the newer field survived
+        }
+
+        [Fact]
         public void V2Payload_HasNullSnapshot()
         {
             // A pre-TurboDALI payload carries no snapshot ⇒ null = Unlocked/unaddressed, the safe default.

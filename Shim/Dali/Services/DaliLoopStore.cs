@@ -28,11 +28,16 @@ namespace TurboSuite.Dali.Services
         public void Save(DaliModuleState state)
         {
             var current = DaliStorageService.Load(_doc);
-            current.Loops = state?.Loops ?? current.Loops;
-            // Snapshot is left as loaded — the tab never authors it. Version rides up to 4 once a lock exists.
-            current.PayloadVersion = current.Snapshot != null
-                ? DaliPayload.CurrentVersion
-                : (state?.PayloadVersion ?? current.PayloadVersion);
+            if (state?.Loops != null)
+            {
+                // The tab rebuilds every loop from its rows; keep each loop's fields a newer build added.
+                JsonExtensionCarry.CarryByKey(current.Loops, state.Loops, l => l.LoopId);
+                current.Loops = state.Loops;
+            }
+            // Snapshot is left as loaded — the tab never authors it. Version rides up to Current once a lock
+            // exists, and never drops below what was loaded.
+            current.PayloadVersion = DaliPayload.VersionForSave(
+                current.PayloadVersion, state?.PayloadVersion ?? current.PayloadVersion, current.Snapshot != null);
             ReportIfRolledBack(DaliStorageService.Save(_doc, current));
         }
 
@@ -41,7 +46,7 @@ namespace TurboSuite.Dali.Services
         {
             var current = DaliStorageService.Load(_doc);
             current.Snapshot = snapshot;
-            current.PayloadVersion = DaliPayload.CurrentVersion;
+            current.PayloadVersion = DaliPayload.VersionForSave(current.PayloadVersion, DaliPayload.CurrentVersion, snapshot != null);
             return ReportIfRolledBack(DaliStorageService.Save(_doc, current));
         }
 

@@ -9,7 +9,7 @@ namespace TurboSuite.Shared.Services;
 /// <summary>
 /// Reads/writes <see cref="GeneralSettings"/> (workflow toggles like comments dialog, auto-split fixtures,
 /// dynamic driver tags) to ExtensibleStorage in the project document.
-/// Schema GUID is versioned — change it on any field add/remove (see CLAUDE.md "ExtensibleStorage Schema Changes").
+/// Never change this schema's fields under its GUID — follow CLAUDE.md "ExtensibleStorage Schema Changes".
 /// </summary>
 public static class GeneralSettingsStorageService
 {

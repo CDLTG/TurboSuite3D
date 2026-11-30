@@ -745,6 +745,7 @@ namespace TurboSuite.Dmx.ViewModels
             var state = _loadedState;   // preserve PayloadVersion + the unmanaged overlays + clusters + registry
             state.Settings = new DmxSettingsDto
             {
+                ExtensionData = _loadedState.Settings?.ExtensionData,   // fields a newer build added
                 Profile = _selectedProfile.Name,
                 SystemVolts = _settings.SystemVolts,
                 BreakerAmps = _settings.BreakerAmps,
@@ -756,6 +757,8 @@ namespace TurboSuite.Dmx.ViewModels
                 DecoderTypeIds = DecoderRows.Where(r => r.IsSelected).Select(r => r.Candidate.TypeId).ToList(),
                 DriverTypeIds = DriverRows.Where(r => r.IsSelected).Select(r => r.Candidate.TypeId).ToList(),
             };
+            // Loops are rebuilt without carrying a newer build's per-loop fields: LoopId is the list index, not a
+            // stable key, so a reorder would attach one loop's data to another (JsonExtensionCarry).
             state.Loops = Loops.Select((l, i) => new DmxLoopDto
             {
                 LoopId = i.ToString(),

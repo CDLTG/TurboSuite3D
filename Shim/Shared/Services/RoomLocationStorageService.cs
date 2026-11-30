@@ -36,8 +36,8 @@ namespace TurboSuite.Shared.Services
     /// </summary>
     public static class RoomLocationStorageService
     {
-        // Brand-new schema GUID — never shared with RoomOrderStorageService (per CLAUDE.md
-        // "ExtensibleStorage Schema Changes": a new field set requires a new GUID).
+        // Its own store and GUID, never shared with RoomOrderStorageService. Never change this
+        // schema's fields under its GUID — follow CLAUDE.md "ExtensibleStorage Schema Changes".
         private static readonly Guid SchemaGuid = new Guid("f4c8d1a6-9b2e-4f73-a5d0-6c1e8b4a2d9f");
         private const string SchemaName = "TurboSuiteRoomLocation";
         private const string FieldName = "RoomLocation";

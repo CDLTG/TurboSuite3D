@@ -7,8 +7,8 @@ namespace TurboSuite.Shared.Services
 {
     /// <summary>
     /// Persists the per-project TurboSchedule workbook path in ExtensibleStorage (one string field).
-    /// Its own schema GUID — bump it on any field add/remove (see CLAUDE.md "ExtensibleStorage Schema
-    /// Changes"). Mirrors <see cref="GeneralSettingsStorageService"/>'s Shape-A load/save.
+    /// Never change this schema's fields under its GUID — follow CLAUDE.md "ExtensibleStorage Schema
+    /// Changes". Mirrors <see cref="GeneralSettingsStorageService"/>'s Shape-A load/save.
     /// </summary>
     public static class WorkbookPathStorageService
     {

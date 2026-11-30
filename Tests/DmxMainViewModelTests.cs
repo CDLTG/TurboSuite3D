@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
 using TurboSuite.Dmx.Input;
 using TurboSuite.Dmx.Persistence;
 using TurboSuite.Dmx.ViewModels;
@@ -228,6 +229,27 @@ namespace TurboSuite.Tests.Dmx
             Assert.Equal("L1", loop.Name);
             Assert.Equal(5, loop.ReservedChannels);
             Assert.Equal(new[] { "Z1", "Z2" }, loop.AssignedZoneNames);
+        }
+
+        [Fact]
+        public void PersistKeepsFieldsANewerBuildAdded()
+        {
+            // BuildState rebuilds Settings from the window; the newer build's unknown fields on it (and on the
+            // root, which round-trips) must be written back, not dropped.
+            const string json =
+                "{\"PayloadVersion\":1,\"FutureRoot\":\"r\"," +
+                "\"Settings\":{\"Profile\":\"Lutron\",\"FutureSetting\":\"s\"}}";
+            var saved = JsonSerializer.Deserialize<DmxModuleState>(json,
+                new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
+            DmxModuleState? captured = null;
+            var vm = new DmxMainViewModel(Snapshot(new[] { Fix("Z1") }), state: saved, persist: s => captured = s);
+
+            vm.DecoderRows.Single(r => r.Candidate.TypeId == "dec4").IsSelected = true;
+
+            Assert.NotNull(captured);
+            Assert.Equal("r", captured!.ExtensionData!["FutureRoot"].GetString());
+            Assert.Equal("s", captured.Settings.ExtensionData!["FutureSetting"].GetString());
+            Assert.Equal(new[] { "dec4" }, captured.Settings.DecoderTypeIds);
         }
 
         [Fact]

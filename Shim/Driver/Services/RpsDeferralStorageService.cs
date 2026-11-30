@@ -13,8 +13,8 @@ namespace TurboSuite.Driver.Services
     /// deferrals) and auto-clears if the circuit is deleted/rewired. Unlike the document-singleton
     /// settings services, this stores a per-element entity.
     ///
-    /// Schema GUID is versioned — change it on any field add/remove (see CLAUDE.md "ExtensibleStorage
-    /// Schema Changes").
+    /// Never change this schema's fields under its GUID — follow CLAUDE.md "ExtensibleStorage Schema
+    /// Changes".
     /// </summary>
     public static class RpsDeferralStorageService
     {

@@ -1,8 +1,9 @@
 using System.Collections.Generic;
+using TurboSuite.Shared.Storage;
 
 namespace TurboSuite.Shared.Models;
 
-public class CadRoomSourceSettings
+public class CadRoomSourceSettings : JsonExtensible
 {
     /// <summary>
     /// "Block" or "Text" — determines which fields are used.

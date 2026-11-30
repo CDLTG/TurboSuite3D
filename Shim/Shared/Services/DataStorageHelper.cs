@@ -22,8 +22,9 @@ namespace TurboSuite.Shared.Services
         /// <summary>
         /// The project's store for <paramref name="schema"/>, or null. Under worksharing two users can each create
         /// the same store before either syncs, leaving two <see cref="DataStorage"/>s with one schema. Picking the
-        /// <b>lowest ElementId</b> makes every user read and write the same copy; the first time a duplicate is
-        /// seen this session the user is warned once. The copies are not merged.
+        /// <b>lowest ElementId</b> makes every user read and write the same copy. A sync renumbers the later
+        /// copy, so that is the copy <b>synced first</b>, not saved first. The first time a duplicate is seen
+        /// this session the user is warned once. The copies are not merged.
         /// </summary>
         public static DataStorage FindDataStorage(Document doc, Schema schema)
         {

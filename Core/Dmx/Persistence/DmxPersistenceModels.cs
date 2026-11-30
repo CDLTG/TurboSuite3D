@@ -1,5 +1,6 @@
 #nullable enable
 using System.Collections.Generic;
+using TurboSuite.Shared.Storage;
 
 namespace TurboSuite.Dmx.Persistence
 {
@@ -16,7 +17,7 @@ namespace TurboSuite.Dmx.Persistence
     //                      native parameter home, so they live in the doc schema.
 
     /// <summary>Root of the JSON payload bundle — serialized whole into the DMX schema's StateJson field.</summary>
-    public sealed class DmxModuleState
+    public sealed class DmxModuleState : JsonExtensible
     {
         /// <summary>Payload-shape version for forward migration without a new ES schema GUID. Bump when a
         /// DTO below changes shape; readers upgrade old payloads in code.</summary>
@@ -51,14 +52,14 @@ namespace TurboSuite.Dmx.Persistence
     }
 
     /// <summary>One loop's owned one-line Drafting View, keyed by its interface #.</summary>
-    public sealed class DmxOneLineViewDto
+    public sealed class DmxOneLineViewDto : JsonExtensible
     {
         public int InterfaceNumber { get; set; }
         public long ViewId { get; set; }
     }
 
     /// <summary>One placed decoder+driver pair in the registry, keyed by DEC #.</summary>
-    public sealed class DmxPlacedPairDto
+    public sealed class DmxPlacedPairDto : JsonExtensible
     {
         public int Dec { get; set; }
         public long DecoderId { get; set; }
@@ -69,7 +70,7 @@ namespace TurboSuite.Dmx.Persistence
     /// the live <c>DmxJobSettings</c> (the editable panel knobs) one-to-one, plus the selected profile and
     /// the curated part-pool ticks. Defaults match <c>DmxJobSettings</c>'s so a never-saved state round-trips
     /// to the same sensible values the window opens with.</summary>
-    public sealed class DmxSettingsDto
+    public sealed class DmxSettingsDto : JsonExtensible
     {
         public string Profile { get; set; } = "Lutron";
 
@@ -98,7 +99,7 @@ namespace TurboSuite.Dmx.Persistence
     }
 
     /// <summary>One designer-declared DMX loop = one Interface chain = one one-line diagram.</summary>
-    public sealed class DmxLoopDto
+    public sealed class DmxLoopDto : JsonExtensible
     {
         public string LoopId { get; set; } = "";
         public string Name { get; set; } = "";
@@ -112,7 +113,7 @@ namespace TurboSuite.Dmx.Persistence
     }
 
     /// <summary>One physical cluster within a zone — the runs close enough to share decoders.</summary>
-    public sealed class DmxClusterDto
+    public sealed class DmxClusterDto : JsonExtensible
     {
         public string ClusterId { get; set; } = "";
         public string Name { get; set; } = "";
@@ -126,7 +127,7 @@ namespace TurboSuite.Dmx.Persistence
     }
 
     /// <summary>Per-fixture Control-System (run-unit) tag. Absent ⇒ the single default system.</summary>
-    public sealed class DmxControlSystemTagDto
+    public sealed class DmxControlSystemTagDto : JsonExtensible
     {
         public long FixtureElementId { get; set; }
         public string ControlSystem { get; set; } = "";
@@ -137,7 +138,7 @@ namespace TurboSuite.Dmx.Persistence
     /// decoder type at the moment of Lock. A locked re-run pins each zone to its baseline numbers; additive
     /// decoders append past the high-water mark; a zone whose decoder TYPE or Interface # changed surfaces as
     /// REVIEW (its issued DEC #s would mislabel installed hardware) — never a silent renumber.</summary>
-    public sealed class DmxSnapshotDto
+    public sealed class DmxSnapshotDto : JsonExtensible
     {
         /// <summary>Numbering lifecycle. Persisted values: "Unlocked" / "Locked"
         /// (a Re-lock just re-captures <see cref="Zones"/> while staying Locked).</summary>
@@ -148,7 +149,7 @@ namespace TurboSuite.Dmx.Persistence
     }
 
     /// <summary>One zone's issued numbering in the lock baseline, keyed by Control Zone value.</summary>
-    public sealed class DmxSnapshotZoneDto
+    public sealed class DmxSnapshotZoneDto : JsonExtensible
     {
         /// <summary>The Control Zone VALUE — the stable, designer-assigned anchor (not an ElementId).</summary>
         public string ZoneValue { get; set; } = "";

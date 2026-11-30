@@ -1,5 +1,6 @@
 #nullable enable
 using System.Collections.Generic;
+using TurboSuite.Shared.Storage;
 
 namespace TurboSuite.Dali.Persistence
 {
@@ -10,14 +11,31 @@ namespace TurboSuite.Dali.Persistence
         /// addressable unit (see <see cref="DaliModuleState.PayloadVersion"/>).</summary>
         public const int CurrentVersion = 4;
 
+        /// <summary>The version that re-anchored the lock baseline on the addressable unit. Fixed forever: a
+        /// later <see cref="CurrentVersion"/> bump must not make every existing lock look stale.</summary>
+        public const int UnitKeyVersion = 4;
+
         /// <summary>Drop a lock baseline written before the unit-grain re-anchor (v4): its keys are circuit
         /// UniqueIds, which no longer name anything the reconciler can pin, so pinning against it would
         /// mis-issue. The declared loops are grain-independent and survive; the job simply reverts to Unlocked
-        /// and the designer re-locks. Called once on load, after deserialize.</summary>
+        /// and the designer re-locks. Called once on load, after deserialize.
+        /// <para>Compared against <see cref="UnitKeyVersion"/>, not <see cref="CurrentVersion"/>, so a future
+        /// version bump keeps every unit-keyed lock.</para></summary>
         public static void DiscardStaleSnapshot(DaliModuleState? state)
         {
-            if (state?.Snapshot != null && state.PayloadVersion < CurrentVersion)
+            if (state?.Snapshot != null && state.PayloadVersion < UnitKeyVersion)
                 state.Snapshot = null;
+        }
+
+        /// <summary>The <see cref="DaliModuleState.PayloadVersion"/> to write: at least <see cref="CurrentVersion"/>
+        /// once a lock exists (else what the caller authored), and <b>never below the version loaded</b>. An
+        /// older build saving a newer build's payload must not relabel it as older, or the newer build would
+        /// read its own data as a pre-upgrade payload (the old downgrade-then-discard path, which wiped the
+        /// lock). The newer build's unknown fields ride through in <c>ExtensionData</c>.</summary>
+        public static int VersionForSave(int loaded, int authored, bool hasSnapshot)
+        {
+            int floor = hasSnapshot ? System.Math.Max(authored, CurrentVersion) : authored;
+            return System.Math.Max(loaded, floor);
         }
     }
 
@@ -36,7 +54,7 @@ namespace TurboSuite.Dali.Persistence
     //   • Loops        — the designer's zone→loop grouping has no native parameter home, so it lives here.
 
     /// <summary>Root of the JSON payload bundle — serialized whole into the DALI schema's StateJson field.</summary>
-    public sealed class DaliModuleState
+    public sealed class DaliModuleState : JsonExtensible
     {
         /// <summary>Payload-shape version for forward migration without a new ES schema GUID. Bump when a
         /// DTO below changes shape; readers upgrade old payloads in code.
@@ -69,7 +87,7 @@ namespace TurboSuite.Dali.Persistence
     /// <c>NumberingState="Unlocked"</c> while the job churns; a Lock freezes every issued
     /// <c>L{loop}-{##}</c> so a later re-walk never moves an already-issued number. Mirrors
     /// <c>DmxSnapshotDto</c>, two-level (loop + short address) because a DALI address is two numbers.</summary>
-    public sealed class DaliSnapshotDto
+    public sealed class DaliSnapshotDto : JsonExtensible
     {
         /// <summary>Numbering lifecycle. Persisted values: "Unlocked" / "Locked" (a Re-lock re-captures the
         /// baseline while staying Locked).</summary>
@@ -85,7 +103,7 @@ namespace TurboSuite.Dali.Persistence
     }
 
     /// <summary>One loop's issued L# in the lock baseline, keyed by the durable <see cref="LoopId"/>.</summary>
-    public sealed class DaliSnapshotLoopDto
+    public sealed class DaliSnapshotLoopDto : JsonExtensible
     {
         public string LoopId { get; set; } = "";
         public int LoopNumber { get; set; }
@@ -94,7 +112,7 @@ namespace TurboSuite.Dali.Persistence
     /// <summary>One unit's issued address in the lock baseline, keyed by <see cref="UnitKey"/> (driver:
     /// <c>circuit.UniqueId#ordinal</c>; downlight: fixture UniqueId). Carries its lock-time loop + L# + zone
     /// so a moved/retired unit can be flagged and named precisely.</summary>
-    public sealed class DaliSnapshotUnitDto
+    public sealed class DaliSnapshotUnitDto : JsonExtensible
     {
         public string UnitKey { get; set; } = "";
         public string LoopId { get; set; } = "";
@@ -104,7 +122,7 @@ namespace TurboSuite.Dali.Persistence
     }
 
     /// <summary>One designer-declared DALI loop = one DALI bus = one <c>LQSE2-1DALUNV-D</c> module.</summary>
-    public sealed class DaliLoopDto
+    public sealed class DaliLoopDto : JsonExtensible
     {
         public string LoopId { get; set; } = "";
         public string Name { get; set; } = "";
@@ -123,8 +141,7 @@ namespace TurboSuite.Dali.Persistence
         /// <summary>Per-zone manual sort overrides for this loop's zones (<b>only Manual zones are
         /// serialized</b> — an Auto zone persists nothing and tolerant-reads to the Auto default). Additive loop
         /// data: it rides the existing loop <c>Save</c> path and defaults correctly when absent, so it needs
-        /// <b>no <see cref="DaliModuleState.PayloadVersion"/> bump</b> — a bump would trip
-        /// <see cref="DaliPayload.DiscardStaleSnapshot"/> and wipe every existing lock baseline on upgrade.</summary>
+        /// <b>no <see cref="DaliModuleState.PayloadVersion"/> bump</b>.</summary>
         public List<DaliZoneSortDto> ZoneSorts { get; set; } = new List<DaliZoneSortDto>();
     }
 
@@ -132,7 +149,7 @@ namespace TurboSuite.Dali.Persistence
     /// hand-ordered (dragged) that zone. <see cref="CircuitKeys"/> are circuit UniqueIds, stable across a driver
     /// redeploy (the circuit is not recreated); a since-deleted/recreated circuit falls to the Auto-appended
     /// tail rather than vanishing. An Auto zone has no DTO at all.</summary>
-    public sealed class DaliZoneSortDto
+    public sealed class DaliZoneSortDto : JsonExtensible
     {
         public string ZoneValue { get; set; } = "";
         public bool Manual { get; set; }

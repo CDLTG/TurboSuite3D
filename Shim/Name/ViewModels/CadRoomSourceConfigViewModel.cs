@@ -555,6 +555,7 @@ public class CadRoomSourceConfigViewModel : ViewModelBase
 
     private void LoadCadSettings(CadRoomSourceSettings settings)
     {
+        _extensionData = settings.ExtensionData;
         IsBlockMode = settings.Mode != "Text";
         IsTextMode = settings.Mode == "Text";
         BlockName = settings.BlockName ?? "";
@@ -587,8 +588,13 @@ public class CadRoomSourceConfigViewModel : ViewModelBase
         RefreshUnassignedCeilingBlockTags();
     }
 
+    /// <summary>Fields a newer build added to the stored settings, written back unchanged (see
+    /// <see cref="TurboSuite.Shared.Storage.JsonExtensible"/>).</summary>
+    private Dictionary<string, System.Text.Json.JsonElement> _extensionData;
+
     public CadRoomSourceSettings ToModel() => new()
     {
+        ExtensionData = _extensionData,
         Mode = IsTextMode ? "Text" : "Block",
         BlockName = (BlockName ?? "").Trim(),
         RoomNameTags = new List<string>(RoomNameTags),

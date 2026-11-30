@@ -13,9 +13,11 @@ namespace TurboSuite.Zones.Services
     public static class ZonesPanelSettingsStorageService
     {
         // V4 (new GUID): added Orphan{Keys,Values}Field for the orphan-location → host-location pool
-        // assignments (plan item 5). V3 added AllowRelayZeroTenPackingField. Old entities are cached in
-        // Revit's memory and cannot be extended at runtime, so a new schema is required — see CLAUDE.md
-        // "ExtensibleStorage Schema Changes" for the coordinated-rollout recovery procedure.
+        // assignments (plan item 5). V3 added AllowRelayZeroTenPackingField. Those bumps predate the
+        // carry-forward rules and stranded each prior store. Never change this schema's fields under its
+        // GUID — follow CLAUDE.md "ExtensibleStorage Schema Changes". The per-panel string[] fields are
+        // parallel by index, so a new per-panel attribute can't be a sibling array: use a self-keyed
+        // sibling map, or a replacement GUID with a legacy reader and a StorageGeneration bump.
         private static readonly Guid SchemaGuid = new Guid("a7b3e9c1-2d4f-4b6a-9e8c-1f0d3a5b7c9e");
         private const string SchemaName = "TurboZonesPanelSettingsV4";
         private const string BrandField = "Brand";

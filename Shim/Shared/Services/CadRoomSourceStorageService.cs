@@ -19,8 +19,8 @@ namespace TurboSuite.Shared.Services;
 /// <c>Result.Succeeded</c> — Revit DISCARDS a command's committed changes when it returns Cancelled/Failed,
 /// which silently rolls back the saved DataStorage. See <c>NameCommand</c>.
 ///
-/// Schema GUID is versioned — change it ONLY for a true ES field add/remove (see CLAUDE.md
-/// "ExtensibleStorage Schema Changes").
+/// Never change this schema's fields under its GUID — follow CLAUDE.md "ExtensibleStorage Schema
+/// Changes". An incompatible payload change also bumps <c>StorageGeneration.Current</c>.
 /// </summary>
 public static class CadRoomSourceStorageService
 {

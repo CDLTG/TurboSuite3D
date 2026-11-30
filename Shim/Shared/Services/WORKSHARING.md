@@ -52,7 +52,7 @@ All of this was probed with TurboSpike on live cloud models (Revit 2025/2026), w
 | `CommitGuard.CommitOrThrow(tx)` | Throws `WorksharingException` on a rollback. For shared helpers inside synchronous commands; keep it outside any `try/catch` that would swallow it. |
 | `ModuleLockStorageService` | One tiny `DataStorage` per modeless module (schema `TurboSuiteModuleLock`, GUID `5c0b8d2e-7a41-4f6e-9b3d-2e8f1a6c4d70`, a single `Module` string) used purely as a lock. Created on first use, in its own committed transaction, and only on workshared docs. |
 | `DataStorageHelper.FindStorageId(doc, guid)` / each store's `FindStorageId` | A data store's id for a working set. Null when the store doesn't exist yet: its first save creates it, owned by its creator, so it needs no borrow. |
-| `DataStorageHelper.FindDataStorage` | Duplicate data stores (two users each created one before syncing): picks the **lowest ElementId** and warns once per session. No merge. |
+| `DataStorageHelper.FindDataStorage` | Duplicate data stores (two users each created one before syncing): picks the **lowest ElementId** and warns once per session. No merge. Validated: both locals allocate the same id, and the later sync **renumbers** its copy, so the lowest id is whoever **synced first**, not saved first. The other user's value is ignored, and the warning fires on their next read. |
 | `ModelessWindowGuard.Register(doc, window, forceClose, hasUnsavedEdits?, name?)` | Closes a doc's windows on a successful sync or Reload Latest (the lease is gone and the snapshot is stale). A cancelled or failed sync leaves them open. Windows that pass `hasUnsavedEdits` get a prompt before a sync or project close asking whether to cancel it. |
 | `WorksharingMessages` (Core, pinned by tests) | All user-facing wording. `BuildDenial` builds the one refusal message. |
 
@@ -199,7 +199,7 @@ These need a second user on a workshared job. Until they're answered, the predic
 - **`AddToCircuit` / `ElectricalSystem.Create`**: fixture-side, as predicted?
 - **Viewport ownership**: does a teammate owning the viewport block our view edits (TurboName, TurboHighlight, TurboBubble)?
 - **Deleting a teammate-owned element**: refused by the lease as expected?
-- **Duplicate data stores**: `FindDataStorage`'s warning has never fired on a real data store. Does it interrupt mid-operation?
+- **Duplicate data stores mid-operation**: the warning fires (see the `FindDataStorage` row above), but only probed on a plain read outside any transaction. Whether it lands awkwardly inside a save is still untested.
 
 ## Probing it yourself
 
