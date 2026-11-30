@@ -1,0 +1,8 @@
+# Commits that git blame should skip: mechanical, whole-file changes
+# (reformatting, line-ending normalization) that hide the real history.
+# GitHub's blame view reads this file automatically; locally, run once:
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+# Add a commit by its full SHA, with a comment saying what it was.
+
+# Repo: standardize line endings on LF (CRLF -> LF across 85 files)
+5e168391287d3f487f892ad54ccfd4d56c889234
