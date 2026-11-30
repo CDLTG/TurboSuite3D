@@ -518,9 +518,14 @@ namespace TurboSuite.Zones.OneLine
                         }
                         else if (panels.TryGetValue(u.Name, out var prd))
                         {
-                            var c = new XY(cx, y);
+                            // Bottom-aligned on the shared baseline by the node's OWN height, like the shade and
+                            // repeater branches: a non-head LV21 (no processor, e.g. a QSE-IO host) is far shorter
+                            // than the PD8/PD9 the row is sized for, so centering it on the row floats it above the
+                            // caret. For a power panel PanelHeight == PowerPanelHeight, so this is the row center.
+                            double h = PanelHeight(prd);
+                            var c = new XY(cx, panelBottomY + h / 2.0);
                             panelNodes.Add(Node(prd, c));
-                            Add120V(c, PanelHeight(prd));
+                            Add120V(c, h);
                         }
                         prevCx = cx;
                         prevFanWidth = isShade && u.Motors.Count > 0

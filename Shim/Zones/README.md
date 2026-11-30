@@ -149,7 +149,7 @@ its two processor compartments merge into **one** drawn head) — sits bottom-al
 its QS links off its **right edge** as separate, crossing-free **dogleg lanes** (deepest row = leftmost lane +
 lowest exit) across a widened head→column-1 gap, each dropping into its row's spine; a completely **dead (0/0)
 link is dropped** so live rows stay consecutive; each row a QS **spine 1' below the panels with a caret up to
-each panel origin**, nodes at a **measured per-gap center-to-center** (a 12' floor, widened only to clear a wide fan); **bottom-aligned shades** with a top **`n MOTORS`** tap;
+each panel origin**, nodes at a **measured per-gap center-to-center** (a 12' floor, widened only to clear a wide fan); every node **bottom-aligned by its own height** (so a shorter non-head LV21 sits on its caret like a PD9); shades with a top **`n MOTORS`** tap;
 rule-#5 node order; keypad + wireless stubs; each head draws its own **Ethernet-to-Home-Network stubs** out its
 left edge — live + spare, Lutron-style, no shared switch node — and consecutive heads are tied by a **spare
 Ethernet daisy chain**), and

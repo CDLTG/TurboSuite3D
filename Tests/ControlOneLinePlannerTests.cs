@@ -690,6 +690,34 @@ namespace TurboSuite.Tests.Zones
             => page.Notes.Where(n => n.Text.Contains("DAISY CHAIN")).Select(n => n.Text)
                 .OrderBy(t => t, System.StringComparer.Ordinal).ToArray();
 
+        /// <summary>A non-head LV21 (hosting no processor — e.g. a QSE-IO in one compartment) rides a link as a
+        /// downstream node. It is far shorter than the PD8/PD9 the row is sized for, so it must sit its BOTTOM on
+        /// the shared caret baseline like every other node — not be centered on the row and float above it.</summary>
+        [Fact]
+        public void NonHeadLv21SitsItsBottomOnTheCaretBaselineWithThePowerPanels()
+        {
+            var pack = Pack(Group(Qs(
+                U("1-A", LinkCategory.Modules, 8),
+                U("1-B", LinkCategory.Interface, 1),
+                U("1-C", LinkCategory.Modules, 9)), EmptyQs()));
+            var panels = new Dictionary<string, ControlPanelRenderData>
+            {
+                ["1-A"] = Proc("1-A"),
+                ["1-B"] = new ControlPanelRenderData("1-B", "HQ-LV21-120", "0/0", System.Array.Empty<string?>(),
+                    new[] { "QSE-IO", "EMPTY" }, hostsProcessor: false, Roles.ControlLv21Detail),
+                ["1-C"] = Dimmer("1-C", modules: 9),
+            };
+
+            var page = BuildOne(pack, panels);
+
+            var head = Assert.Single(page.Panels, p => p.Name == "1-A");
+            var lv21 = Assert.Single(page.Panels, p => p.Name == "1-B");
+            var pd9 = Assert.Single(page.Panels, p => p.Name == "1-C");
+            Assert.True(NodeHeight(lv21) < NodeHeight(pd9));
+            Assert.Equal(HeadBottomY(head), HeadBottomY(pd9), 6);
+            Assert.Equal(HeadBottomY(pd9), HeadBottomY(lv21), 6);
+        }
+
         /// <summary>An LV21's two processor compartments arrive as two same-named <see cref="ProcessorGroup"/>s.
         /// The planner MERGES them into ONE drawn head, found by name (the LV21 carries no modules, so it is no
         /// unit on any link and the old unit-scan missed it — drawing two fallback P# boxes). Its four links fan
