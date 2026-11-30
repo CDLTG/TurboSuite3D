@@ -1,0 +1,25 @@
+# Line endings: the repository stores LF for every text file, and the working
+# tree is pinned to LF too (WSL git and Windows git share one checkout, so the
+# platform-native default would make them disagree). Overrides any machine's
+# core.autocrlf. Exceptions below are Windows tools that need CRLF.
+* text=auto eol=lf
+
+# Windows-tool files that want CRLF on disk
+*.sln text eol=crlf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binaries: never convert or diff as text
+*.png  binary
+*.jpg  binary
+*.ico  binary
+*.dll  binary
+*.exe  binary
+*.pdb  binary
+*.pdf  binary
+*.xlsx binary
+*.dwg  binary
+*.rfa  binary
+*.rft  binary
+*.rvt  binary
+*.rte  binary

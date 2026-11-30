@@ -1,0 +1,19 @@
+# Editor-side half of the line-ending standard (.gitattributes is the git-side
+# half): makes Visual Studio / Rider / VS Code write LF, no BOM, for new and
+# saved files, so mismatches are never created in the first place.
+# Whitespace/encoding settings only — no code-style or analyzer rules.
+root = true
+
+[*]
+end_of_line = lf
+charset = utf-8
+insert_final_newline = true
+
+# Visual Studio writes solution files as CRLF with a BOM; match it so VS
+# saves don't churn the file.
+[*.sln]
+end_of_line = crlf
+charset = utf-8-bom
+
+[*.{bat,cmd}]
+end_of_line = crlf
