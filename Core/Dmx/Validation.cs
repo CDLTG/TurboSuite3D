@@ -130,7 +130,7 @@ namespace TurboSuite.Dmx
 
     /// <summary>
     /// A malformed loop declaration — a loop referencing a zone that doesn't exist, or a zone
-    /// placed in more than one loop (a chain can't carry the same zone twice; spanning loops is the 
+    /// placed in more than one loop (a chain can't carry the same zone twice; spanning loops is the
     /// address-duplication path, out of scope). An input bug, not the capacity gate, so it throws
     /// immediately rather than batching.
     /// </summary>
