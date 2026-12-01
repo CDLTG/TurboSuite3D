@@ -44,6 +44,11 @@ public static class BomPdfService
     private const double BaselineOffset    = 11;
     private const double ColumnPadding     = 6;
 
+    // ── Shades section qualifier (drawn inline after the "Shades" header) ──
+    private const string ShadesNote =
+        "(Priced and furnished by shade contractor; shown for control coordination only.)";
+    private const double ShadesNoteGap = 10;
+
     // ── Fixed column widths ──
     private const double ColQtyWidth = 36;
 
@@ -64,6 +69,7 @@ public static class BomPdfService
         var fontHeaderSubtitle = new XFont("Segoe UI", HeaderSubtitleFontSize);
         var fontHeaderNote     = new XFont("Segoe UI Light", HeaderNoteFontSize);
         var brushHeaderNote    = new XSolidBrush(XColor.FromGrayScale(0.40));
+        var fontShadesNote     = new XFont("Segoe UI", HeaderNoteFontSize);
 
         var fontRow        = new XFont("Segoe UI", RowFontSize);
         var fontCategory   = new XFont("Segoe UI", CategoryFontSize, XFontStyleEx.Bold);
@@ -194,8 +200,19 @@ public static class BomPdfService
                     StartNewPage();
 
                 double centerY = y + CategoryHeight / 2;
-                gfx!.DrawString(item.Description ?? string.Empty, fontCategory, XBrushes.Black,
+                string headerText = item.Description ?? string.Empty;
+                gfx!.DrawString(headerText, fontCategory, XBrushes.Black,
                     new XPoint(MarginLeft + ColumnPadding, centerY), vertCenter);
+
+                // Shade equipment is bought through the shade contractor; qualify the section inline
+                // (issued PDF only — the design surface carries no such note).
+                if (item.Category == "Shades")
+                {
+                    double noteX = MarginLeft + ColumnPadding
+                        + gfx.MeasureString(headerText, fontCategory).Width + ShadesNoteGap;
+                    gfx.DrawString(ShadesNote, fontShadesNote, XBrushes.Red,
+                        new XPoint(noteX, centerY), vertCenter);
+                }
 
                 y += CategoryHeight;
                 gfx.DrawLine(categoryRulePen, MarginLeft, y, PageWidth - MarginRight, y);

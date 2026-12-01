@@ -190,7 +190,7 @@ Generates a control system bill of materials PDF from TurboZones panel breakdown
 
 ### Layout
 
-Three-column table: **Qty | Part Number | Description**, grouped by category with bold category headers and rule lines. Categories include Processors, Panels, Modules, Accessories, and Keypads. The page header includes the brand name (e.g. "LUTRON BILL OF MATERIALS").
+Three-column table: **Qty | Part Number | Description**, grouped by category with bold category headers and rule lines. Categories include Processors, Panels, Modules, Accessories, Shades, and Keypads. The **Shades** header carries an inline red qualifier — "(Priced and furnished by shade contractor; shown for control coordination only.)" — PDF only (`BomPdfService.ShadesNote`); the TurboZones Panel Breakdown BOM shows no such note. The page header includes the brand name (e.g. "LUTRON BILL OF MATERIALS").
 
 ### Data Source
 
