@@ -10,6 +10,8 @@ Instead of scrolling a wide schedule grid, it shows **one Type Mark per page** w
 
 Pick a Type Mark from the **Type** dropdown or step with ◀ ▶; edit in place. The header lists the **types** behind the current Type Mark beside the page position, grouped by family (`Linear: 4ft, 8ft (not placed) · Cove: Std`), with the full one-per-line list on hover — read-only reference, never written back. These are exactly the types a Save writes to. A blue dot marks a field (and its page) with unsaved edits. **Save** flushes every dirty page in one transaction; **Discard** drops all unsaved edits. Close (footer / ✕ / Esc) prompts if edits are pending. Reopening within the same Revit session returns to the last type; a since-removed type falls back to the first page.
 
+**Type Mark identity.** Marks that differ only by case or surrounding whitespace (`A1` / `a1` / `A1 `) are **one page** (`TypeMarkText.Comparer` in `SymbolsByTypeMark`, so a Save writes every one of them); the page shows the group's most common spelling. A page whose types carry more than one spelling gets an **amber dot** in the Type picker and an amber **`(!) N spellings`** note beside the page position; hovering either lists only the spellings, quoted one per line (`'A1'`, `'a1 '`). Nothing is written — fix the spelling in Revit Type Properties. Workbook sync matches rows to pages by the same identity.
+
 ## Field states
 
 Each field is reconciled across every symbol under the Type Mark and shows one of four states:
@@ -24,6 +26,10 @@ Each field is reconciled across every symbol under the Type Mark and shows one o
 Hovering a **⟨varies⟩** field lists each type's value; hovering an **n/a** field names the type(s) missing the parameter (or the per-type parameter kind, when families disagree on storage type). Normal and read-only fields carry no tooltip, and a ⟨varies⟩ tooltip disappears once you type over it (Discard brings it back).
 
 Yes/No parameters render as checkboxes; unit-bearing numbers display and parse through Revit's Project Units (so units and rounding match the rest of the model).
+
+**Dimming Protocol** is a **pick-only drop-down** (`FieldDef.Choices` = `DimmingModuleResolver.AcceptedProtocols`; `SpecField.DisplayChoice`). A stored **off-list** value appears as an extra **amber** entry, with a hover note, until you pick a real one (Discard brings it back). A stored **recognized variant** (`dmx`, `0-10 V`) shows its standard entry selected with a `Stored as 'dmx'` hover note and is **not** marked unsaved — the model keeps the variant until someone edits the field (TurboSuite reads it correctly either way, so there's no fix-up button). The setter ignores a pick that canonicalizes to the current value and ignores null, so the ComboBox's own write-back on load can never rewrite a variant or dirty the page.
+
+**Manufacturer** is an **editable autocomplete** box (`FieldDef.SuggestFromModel`): free entry, completing from every distinct Manufacturer already on a loaded Lighting Fixture or Lighting Device type (`ScheduleTypeCollector.SuggestionPool`, case-insensitively distinct) — so designers reuse an existing spelling rather than inventing a near-duplicate. Each field's list carries its **own** stored spelling in place of any case-variant (`SpecField.SetSuggestionPool`), so the editable ComboBox's load-time text match can't re-case the value and mark it unsaved. The list is gathered when the window opens (and on a workbook sync refresh).
 
 ## Copy / Paste
 
@@ -49,7 +55,7 @@ The **first** press (no workbook yet) prompts a Save-As beside the `.rvt`, creat
 
 - Two sheets, **one row per Type Mark**: `Fixtures` and `Drivers` (sheet = Kind). A hidden `_meta` sheet records project path / Revit version / timestamp (drives the wrong-project warning).
 - Three-row header: colored **section band** / **field label** / **units**. Type Mark column and the header rows are frozen; the sheet is protected with only the editable cells unlocked.
-- Catalog #, Catalog Qty, and Notes are **collapsible column groups** (`[+]/[−]`). `Remote Power Supply` shows as **`RPS`** (a display alias normalized back on read). Dropdowns on Yes/No and Dimming Protocol (the latter built from `DimmingModuleResolver.AcceptedProtocols`, so it offers only values TurboZones accepts). Dropdowns are applied when a sheet is created — an existing workbook keeps the list it was built with.
+- Catalog #, Catalog Qty, and Notes are **collapsible column groups** (`[+]/[−]`). `Remote Power Supply` shows as **`RPS`** (a display alias normalized back on read). Dropdowns on Yes/No and on every choice field — Dimming Protocol (built from `DimmingModuleResolver.AcceptedProtocols`, so it offers only values TurboZones accepts). A choice column also carries a **conditional amber tint** on any non-blank cell not on the list (pasted values, or variants synced from the model). Excel's `=` is case- but not whitespace-insensitive, so `0-10 V` tints too — deliberate: the workbook steers toward the standard spelling, though TurboSuite reads the variant. Dropdowns and the tint are applied when a sheet is created — an existing workbook keeps what it was built with.
 - Numbers are stored **bare** where the unit is a clean scalar — including pure ratio units like Power/Length (`W/ft`) and Efficacy (`lm/W`), so the user types just the number (unit lives in the header row). Only lengths/fractions (Ceiling Thickness — `0' - 3"`, `1 1/2"`) stay verbatim, where the leading number isn't the whole magnitude.
 
 ### Cell states (color-only)

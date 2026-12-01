@@ -5,7 +5,7 @@ using System.IO;
 using System.Linq;
 using ClosedXML.Excel;
 using TurboSuite.Schedule.Models;
-using TurboSuite.Zones.Services;
+using TurboSuite.Shared.Helpers;
 
 namespace TurboSuite.Schedule.Services;
 
@@ -50,6 +50,8 @@ public static class ScheduleWorkbookIo
     private static readonly XLColor LockedFill = XLColor.FromHtml("#F2F2F2");
     private static readonly XLColor NaFill = XLColor.FromHtml("#D9D9D9");
     private static readonly XLColor VariesFill = XLColor.FromHtml("#FFF2CC");
+    // Off-list choice value (conditional tint) — a stronger amber than VariesFill so the two read apart.
+    private static readonly XLColor OffListFill = XLColor.FromHtml("#FFD966");
     private static readonly XLColor FlaggedFill = XLColor.FromHtml("#FFC7CE");
 
     // Short header aliases: the sheet shows the alias, but Read normalizes it back to the canonical
@@ -110,7 +112,7 @@ public static class ScheduleWorkbookIo
         foreach (var (sheetName, kind) in SheetMap)
         {
             var pages = currentModel.Where(p => p.Kind == kind)
-                                    .ToDictionary(p => p.TypeMark.Trim(), p => p, StringComparer.OrdinalIgnoreCase);
+                                    .ToDictionary(p => p.TypeMark, p => p, TypeMarkText.Comparer);
 
             IXLWorksheet ws;
             if (!wb.TryGetWorksheet(sheetName, out ws))
@@ -120,7 +122,7 @@ public static class ScheduleWorkbookIo
             int tmCol = colByLabel.TryGetValue(TypeMarkHeader, out var tc) ? tc : 1;
 
             // Existing rows: Type Mark → row index.
-            var existingRows = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            var existingRows = new Dictionary<string, int>(TypeMarkText.Comparer);
             int lastRow = ws.LastRowUsed()?.RowNumber() ?? (FirstDataRow - 1);
             for (int r = FirstDataRow; r <= lastRow; r++)
             {
@@ -364,12 +366,28 @@ public static class ScheduleWorkbookIo
             dv.IgnoreBlanks = true;
         }
 
+        // A choice field (closed vocabulary, e.g. Dimming Protocol): list validation steers new entries, and a
+        // conditional tint flags any cell not on the list — including values pasted in or synced from the model.
+        // Excel's "=" is case- but not whitespace-insensitive, so a recognized variant like "0-10 V" tints
+        // too; accepted — the workbook steers toward the standard spelling (TurboSuite still reads the variant).
+        void ChoiceValidation(int col, IReadOnlyList<string> choices)
+        {
+            ListValidation(col, "\"" + string.Join(",", choices) + "\"");
+
+            var range = ws.Range(FirstDataRow, col, FirstDataRow + 5000, col);
+            string cell = ws.Cell(FirstDataRow, col).Address.ToStringRelative();
+            string onList = string.Join(",", choices.Select(c => $"{cell}=\"{c}\""));   // "=" is case-insensitive
+            range.AddConditionalFormat()
+                 .WhenIsTrue($"=AND(LEN(TRIM({cell}))>0,NOT(OR({onList})))")
+                 .Fill.SetBackgroundColor(OffListFill);
+        }
+
         foreach (var d in cols)
         {
             if (d.Label == "Remote Power Supply")
                 ListValidation(colIndex[d], "\"Yes,No\"");
-            else if (d.Label == "Dimming Protocol")
-                ListValidation(colIndex[d], "\"" + string.Join(",", DimmingModuleResolver.AcceptedProtocols) + "\"");
+            else if (d.Choices != null)
+                ChoiceValidation(colIndex[d], d.Choices);
         }
     }
 

@@ -515,8 +515,7 @@ namespace TurboSuite.Dmx.Services
                 .Cast<ElectricalSystem>()
                 .Where(c => c.SystemType == ElectricalSystemType.PowerCircuit && c.BaseEquipment == null);
 
-        private static bool IsDmxFixture(FamilyInstance fi) =>
-            ParameterHelper.GetDimmingProtocol(fi).Trim().Equals("DMX", StringComparison.OrdinalIgnoreCase);
+        private static bool IsDmxFixture(FamilyInstance fi) => ParameterHelper.IsDmx(fi);
 
         /// <summary>The Control Zone of a circuit's first DMX fixture member, or null if it has none — used to
         /// recognize an unpaneled circuit as one of ours and which zone it belongs to.</summary>

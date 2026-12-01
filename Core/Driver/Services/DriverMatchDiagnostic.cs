@@ -3,6 +3,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using TurboSuite.Driver.Models;
+using TurboSuite.Shared.Helpers;
+using TurboSuite.Zones.Services;
 
 namespace TurboSuite.Driver.Services
 {
@@ -15,14 +17,17 @@ namespace TurboSuite.Driver.Services
     /// <list type="number">
     /// <item><b>Valid driver</b> — Power / Sub-Driver Power via the shared <see cref="DriverValidity"/>
     /// (the one place the rule lives).</item>
-    /// <item><b>Voltage</b> — driver's must be non-blank and equal the fixture's (case-insensitive).
-    /// Blank is NOT a wildcard. A fixture with no Voltage can't match any real driver.</item>
-    /// <item><b>Dimming Protocol</b> — same rule as Voltage.</item>
+    /// <item><b>Voltage</b> — driver's must be declared and key-equal to the fixture's via
+    /// <see cref="VoltageText.MatchKey"/> (<c>24 V</c> ↔ <c>24V</c>). Blank is NOT a wildcard. A fixture
+    /// with no Voltage can't match any real driver. Shown values stay raw.</item>
+    /// <item><b>Dimming Protocol</b> — same rule, keyed on <see cref="DimmingModuleResolver.Canonical"/>
+    /// (<c>0-10 V</c> ↔ <c>0-10V</c>). An off-list value never matches: "not a recognized Dimming
+    /// Protocol".</item>
     /// </list>
     ///
     /// plus the one soft preference the matcher ranks on (never a gate):
-    /// <list type="bullet"><item><b>Manufacturer</b> — a match is preferred; a mismatch still
-    /// matches.</item></list>
+    /// <list type="bullet"><item><b>Manufacturer</b> — a match (on <see cref="ManufacturerText.MatchKey"/>,
+    /// so "Pure Edge" = "Pure Edge Lighting") is preferred; a mismatch still matches.</item></list>
     ///
     /// The TBD placeholder is the single wildcard: it bypasses every hard gate and always matches.
     ///
@@ -188,8 +193,8 @@ namespace TurboSuite.Driver.Services
             }
 
             // 2 & 3. Voltage and Dimming Protocol (hard gates).
-            report.Checks.Add(SpecGate("Voltage", fixture.Voltage, driver.Voltage, driver.IsTbd));
-            report.Checks.Add(SpecGate("Dimming Protocol", fixture.DimmingProtocol, driver.DimmingProtocol, driver.IsTbd));
+            report.Checks.Add(SpecGate("Voltage", fixture.Voltage, driver.Voltage, driver.IsTbd, VoltageText.MatchKey));
+            report.Checks.Add(DimmingGate(fixture.DimmingProtocol, driver.DimmingProtocol, driver.IsTbd));
 
             // 4. Manufacturer (soft — ranks, never blocks).
             report.Checks.Add(ManufacturerCheck(fixture.Manufacturer, driver.Manufacturer, driver.IsTbd));
@@ -213,8 +218,11 @@ namespace TurboSuite.Driver.Services
         }
 
         /// <summary>A hard-gate spec field (Voltage / Dimming Protocol). TBD ignores it; otherwise both
-        /// sides must be non-blank and equal (case-insensitive) — blank is never a wildcard.</summary>
-        private static MatchCheck SpecGate(string field, string fixtureValue, string driverValue, bool isTbd)
+        /// sides must be declared (non-empty <paramref name="key"/>) and key-equal (case-insensitive) —
+        /// blank is never a wildcard. <paramref name="key"/> is the field's matched-text owner, the same one
+        /// <see cref="DriverSelectionService"/> compares on; the shown values stay raw.</summary>
+        private static MatchCheck SpecGate(string field, string fixtureValue, string driverValue, bool isTbd,
+                                           Func<string, string> key)
         {
             string fv = Show(fixtureValue);
             string dv = Show(driverValue);
@@ -222,18 +230,39 @@ namespace TurboSuite.Driver.Services
             if (isTbd)
                 return Hard(field, fv, "TBD", MatchVerdict.Info, $"TBD ignores {field}");
 
-            if (string.IsNullOrWhiteSpace(fixtureValue))
+            string fixtureKey = key(fixtureValue);
+            string driverKey = key(driverValue);
+
+            if (string.IsNullOrEmpty(fixtureKey))
                 return Hard(field, fv, dv, MatchVerdict.Fail,
                     $"fixture has no {field} declared — no real driver can match until it does");
 
-            if (string.IsNullOrWhiteSpace(driverValue))
+            if (string.IsNullOrEmpty(driverKey))
                 return Hard(field, fv, dv, MatchVerdict.Fail,
                     $"driver {field} is blank — blank is not a wildcard; it must declare and match");
 
-            if (string.Equals(fixtureValue.Trim(), driverValue.Trim(), StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(fixtureKey, driverKey, StringComparison.OrdinalIgnoreCase))
                 return Hard(field, fv, dv, MatchVerdict.Pass, null);
 
             return Hard(field, fv, dv, MatchVerdict.Fail, "values differ");
+        }
+
+        /// <summary>The Dimming Protocol hard gate: <see cref="SpecGate"/> on the canonical spelling, after
+        /// first failing any declared value that isn't on the accepted list — an off-list value isn't
+        /// "missing", it's unrecognized, and it never matches (off-list on both sides included).</summary>
+        private static MatchCheck DimmingGate(string fixtureValue, string driverValue, bool isTbd)
+        {
+            const string field = "Dimming Protocol";
+            if (!isTbd)
+            {
+                foreach (var (side, value) in new[] { ("fixture", fixtureValue), ("driver", driverValue) })
+                {
+                    if (!string.IsNullOrWhiteSpace(value) && DimmingModuleResolver.Canonical(value) == null)
+                        return Hard(field, Show(fixtureValue), Show(driverValue), MatchVerdict.Fail,
+                            $"{side} value '{value.Trim()}' is not a recognized Dimming Protocol");
+                }
+            }
+            return SpecGate(field, fixtureValue, driverValue, isTbd, v => DimmingModuleResolver.Canonical(v) ?? "");
         }
 
         private static MatchCheck ManufacturerCheck(string fixtureMfr, string driverMfr, bool isTbd)
@@ -244,11 +273,15 @@ namespace TurboSuite.Driver.Services
             if (isTbd)
                 return Soft("Manufacturer", fv, "TBD", MatchVerdict.Info, "TBD ignores Manufacturer");
 
-            if (string.IsNullOrWhiteSpace(fixtureMfr) || string.IsNullOrWhiteSpace(driverMfr))
+            // Keyed like the matcher: a value that keys to "" (blank, or punctuation only) is blank here too.
+            string fixtureKey = ManufacturerText.MatchKey(fixtureMfr);
+            string driverKey = ManufacturerText.MatchKey(driverMfr);
+
+            if (fixtureKey.Length == 0 || driverKey.Length == 0)
                 return Soft("Manufacturer", fv, dv, MatchVerdict.Warn,
                     "blank on one side — still matches, but a same-manufacturer driver can't be confirmed");
 
-            if (string.Equals(fixtureMfr.Trim(), driverMfr.Trim(), StringComparison.OrdinalIgnoreCase))
+            if (fixtureKey == driverKey)
                 return Soft("Manufacturer", fv, dv, MatchVerdict.Pass, null);
 
             return Soft("Manufacturer", fv, dv, MatchVerdict.Warn,

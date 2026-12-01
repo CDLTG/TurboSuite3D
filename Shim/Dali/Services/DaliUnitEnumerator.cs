@@ -66,8 +66,6 @@ namespace TurboSuite.Dali.Services
     /// </summary>
     public static class DaliUnitEnumerator
     {
-        private const string DaliProtocol = "DALI";
-
         public static DaliUnitScan Scan(Document doc)
         {
             var entries = new List<DaliUnitEntry>();
@@ -248,9 +246,7 @@ namespace TurboSuite.Dali.Services
                 .ToHashSet();
         }
 
-        private static bool IsDali(FamilyInstance fi)
-            => ParameterHelper.GetDimmingProtocol(fi).Trim()
-                .Equals(DaliProtocol, System.StringComparison.OrdinalIgnoreCase);
+        private static bool IsDali(FamilyInstance fi) => ParameterHelper.IsDali(fi);
 
         private static string ReadZone(FamilyInstance fi)
             => fi.LookupParameter(ParameterNames.ControlZone)?.AsString()?.Trim() ?? "";

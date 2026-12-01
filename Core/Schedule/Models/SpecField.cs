@@ -1,5 +1,7 @@
 #nullable disable
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using TurboSuite.Shared.ViewModels;
 
 namespace TurboSuite.Schedule.Models;
@@ -71,7 +73,7 @@ public class SpecField : ViewModelBase
 
     /// <summary>Hover text for the field box — only on an n/a or still-unresolved ⟨varies⟩ field; null
     /// otherwise, so a normal field shows no tooltip. Typing over ⟨varies⟩ clears it; Discard restores it.</summary>
-    public string StateToolTip => IsNa ? NaDetail : IsVaries ? VariesDetail : null;
+    public string StateToolTip => IsNa ? NaDetail : IsVaries ? VariesDetail : ChoiceNote;
 
     public string Value
     {
@@ -90,8 +92,75 @@ public class SpecField : ViewModelBase
             OnPropertyChanged(nameof(BoolValueNullable));
             OnPropertyChanged(nameof(CharCount));
             OnPropertyChanged(nameof(IsOverCharLimit));
+            RaiseChoiceChanged();
             DirtyChanged?.Invoke(this);
         }
+    }
+
+    // ── Choice drop-down (fields with a closed vocabulary, e.g. Dimming Protocol) ──────────────────
+
+    /// <summary>True for a non-boolean field with a closed vocabulary — renders the pick-only drop-down.</summary>
+    public bool HasChoices => Def.Choices != null && !IsBoolean;
+
+    private string CanonicalOf(string raw) =>
+        string.IsNullOrWhiteSpace(raw) ? null : Def.Canonicalize?.Invoke(raw);
+
+    /// <summary>True when the current value is non-blank but not on the list — flagged amber until replaced.</summary>
+    public bool IsOffList => HasChoices && !string.IsNullOrWhiteSpace(_value) && CanonicalOf(_value) == null;
+
+    /// <summary>The drop-down's entries: the vocabulary, plus the <i>read</i> value when it is off-list, so a
+    /// stored off-list value shows as a flagged extra entry (and Discard can restore it).</summary>
+    public IReadOnlyList<ChoiceItem> ChoiceItems
+    {
+        get
+        {
+            if (!HasChoices) return Array.Empty<ChoiceItem>();
+            var items = Def.Choices.Select(c => new ChoiceItem(c, false)).ToList();
+            if (!string.IsNullOrWhiteSpace(OriginalValue) && CanonicalOf(OriginalValue) == null)
+                items.Add(new ChoiceItem(OriginalValue, true));
+            return items;
+        }
+    }
+
+    /// <summary>The drop-down's selected entry. Get: the standard spelling of a recognized value
+    /// (a stored "dmx" shows as DMX), the raw value when off-list, null when blank. Set: a pick writes
+    /// <see cref="Value"/> — but a no-op when it canonicalizes to the current value, so the ComboBox
+    /// selecting "DMX" for a stored "dmx" on load never rewrites it or marks it dirty. Null is ignored: a
+    /// pick-only box never legitimately clears, and WPF pushes null when the items source changes.</summary>
+    public string DisplayChoice
+    {
+        get => string.IsNullOrWhiteSpace(_value) ? null : CanonicalOf(_value) ?? _value;
+        set
+        {
+            if (value == null || !IsEditable) return;
+            var current = CanonicalOf(_value);
+            if (current != null && current == CanonicalOf(value)) return;
+            if (value == _value) return;
+            Value = value;
+        }
+    }
+
+    /// <summary>Hover note for a choice field: off-list → what to do; a recognized variant → how it's
+    /// actually stored. Null otherwise.</summary>
+    private string ChoiceNote
+    {
+        get
+        {
+            if (!HasChoices || string.IsNullOrWhiteSpace(_value)) return null;
+            var canonical = CanonicalOf(_value);
+            if (canonical == null)
+                return $"'{_value.Trim()}' is not a recognized {Label} — pick one from the list.";
+            return canonical != _value ? $"Stored as '{_value}'" : null;
+        }
+    }
+
+    private void RaiseChoiceChanged()
+    {
+        if (Def.Choices == null) return;
+        OnPropertyChanged(nameof(ChoiceItems));
+        OnPropertyChanged(nameof(DisplayChoice));
+        OnPropertyChanged(nameof(IsOffList));
+        OnPropertyChanged(nameof(StateToolTip));
     }
 
     /// <summary>True only when the user edited a writable field to a value differing from the read.</summary>
@@ -116,8 +185,35 @@ public class SpecField : ViewModelBase
     /// <summary>True for a Yes/No param — the form renders a checkbox instead of a text box.</summary>
     public bool IsBoolean => ValueKind == SpecValueKind.Boolean;
 
-    /// <summary>Inverse of <see cref="IsBoolean"/>: the text editor shows for every non-boolean field.</summary>
-    public bool ShowTextEditor => !IsBoolean;
+    /// <summary>The free-text editor: every field that is not a checkbox, choice drop-down, or autocomplete box.</summary>
+    public bool ShowTextEditor => !IsBoolean && !HasChoices && !HasSuggestions;
+
+    // ── Autocomplete (open-set fields with model suggestions, e.g. Manufacturer) ───────────────────
+
+    private IReadOnlyList<string> _suggestions;
+
+    /// <summary>True for a text field flagged <see cref="FieldDef.SuggestFromModel"/> — renders the editable
+    /// autocomplete box (free entry still allowed).</summary>
+    public bool HasSuggestions => Def.SuggestFromModel && !IsBoolean && !HasChoices;
+
+    /// <summary>The autocomplete list: the project-wide pool, with this field's own read value standing in
+    /// for any case-variant of it. Keeping the field's exact spelling in the list means the editable
+    /// ComboBox's load-time text match always lands on that same string, so it can never re-case a value
+    /// and mark the field dirty. Sorted case-insensitively.</summary>
+    public IReadOnlyList<string> Suggestions => _suggestions ?? Array.Empty<string>();
+
+    /// <summary>Set by the collector after the field's value is read: the distinct project values.</summary>
+    public void SetSuggestionPool(IEnumerable<string> pool)
+    {
+        var own = OriginalValue ?? "";
+        var list = (pool ?? Enumerable.Empty<string>())
+            .Where(s => !string.IsNullOrWhiteSpace(s)
+                        && !string.Equals(s, own, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        if (!string.IsNullOrWhiteSpace(own)) list.Add(own);
+        _suggestions = list.OrderBy(s => s, StringComparer.OrdinalIgnoreCase).ToList();
+        OnPropertyChanged(nameof(Suggestions));
+    }
 
     /// <summary>Tri-state checkbox state for a boolean field. Null renders the native indeterminate dash
     /// for an unresolved ⟨varies⟩ field (symbols disagree); the first click resolves it to a definite
@@ -146,6 +242,7 @@ public class SpecField : ViewModelBase
         OnPropertyChanged(nameof(BoolValueNullable));
         OnPropertyChanged(nameof(CharCount));
         OnPropertyChanged(nameof(IsOverCharLimit));
+        RaiseChoiceChanged();
     }
 
     /// <summary>Paste a clipboard value as a user edit (marks dirty); no-op on locked fields.</summary>
@@ -171,6 +268,7 @@ public class SpecField : ViewModelBase
         OnPropertyChanged(nameof(BoolValueNullable));
         OnPropertyChanged(nameof(CharCount));
         OnPropertyChanged(nameof(IsOverCharLimit));
+        RaiseChoiceChanged();
         DirtyChanged?.Invoke(this);
     }
 
@@ -181,6 +279,21 @@ public class SpecField : ViewModelBase
         _userEdited = false;
         _originalVaries = false; // saved → the value is now uniform across symbols; no longer ⟨varies⟩
         OnPropertyChanged(nameof(IsDirty));
+        RaiseChoiceChanged();   // a saved standard pick drops the old off-list entry
         DirtyChanged?.Invoke(this);
     }
+}
+
+/// <summary>One drop-down entry of a choice field. <see cref="IsOffList"/> marks the extra entry carrying a
+/// stored value that isn't on the list, so the form can flag it amber. Selection binds by <see cref="Text"/>.</summary>
+public sealed class ChoiceItem
+{
+    public ChoiceItem(string text, bool isOffList)
+    {
+        Text = text;
+        IsOffList = isOffList;
+    }
+
+    public string Text { get; }
+    public bool IsOffList { get; }
 }

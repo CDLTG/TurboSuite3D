@@ -276,5 +276,27 @@ namespace TurboSuite.Tests.Schedule
             Assert.Equal(PageKind.Driver, req.Kind);
             Assert.Equal("75", Assert.Single(req.Fields).Value);
         }
+
+        // ── Type Mark identity (TypeMarkText) ──
+
+        [Fact]
+        public void WorkbookRow_MatchesPage_AcrossCaseAndWhitespace()
+        {
+            var model = Page("A1", PageKind.Fixture, Field("Model", PageKind.Fixture, SpecValueKind.Text, "old"));
+            var (reqs, _) = Run(Snap(PageKind.Fixture, Row(" a1 ", ("Model", "new"))), model);
+
+            var req = Assert.Single(reqs);
+            Assert.Equal("A1", req.TypeMark);   // the write targets the page, by its own spelling
+            Assert.Equal("new", Assert.Single(req.Fields).Value);
+        }
+
+        [Fact]
+        public void SpellingVariantRows_AreDuplicates_AndBlock()
+        {
+            var model = Page("A1", PageKind.Fixture, Field("Model", PageKind.Fixture, SpecValueKind.Text, "old"));
+            var (_, report) = Run(Snap(PageKind.Fixture, Row("A1", ("Model", "x")), Row("a1 ", ("Model", "y"))), model);
+
+            Assert.True(report.Blocking);
+        }
     }
 }

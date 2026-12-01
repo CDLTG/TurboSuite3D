@@ -77,9 +77,7 @@ namespace TurboSuite.Number.Services
             foreach (Element el in circuit.Elements)
             {
                 if (el is not FamilyInstance fi) continue;
-                string protocol = ParameterHelper.GetDimmingProtocol(fi);
-                if (string.Equals(protocol, "DMX", StringComparison.OrdinalIgnoreCase) ||
-                    string.Equals(protocol, "DALI", StringComparison.OrdinalIgnoreCase))
+                if (ParameterHelper.IsDmx(fi) || ParameterHelper.IsDali(fi))
                     return true;
             }
 

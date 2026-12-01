@@ -91,10 +91,10 @@ public static class LoadsCollectorService
                     }
 
                     fixtureGroups = fixtureData
-                        .GroupBy(f => f.TypeMark, StringComparer.OrdinalIgnoreCase)
+                        .GroupBy(f => f.TypeMark, TypeMarkText.Comparer)
                         .Select(g => new LoadsFixtureGroup
                         {
-                            TypeMark = g.Key,
+                            TypeMark = TypeMarkText.DisplaySpelling(g.Select(f => f.TypeMark)),
                             IsLinear = g.Any(f => f.LinearLength > 0),
                             Quantity = g.Count(),
                             TotalLinearLengthFeet = g.Sum(f => f.LinearLength)

@@ -184,6 +184,16 @@ namespace TurboSuite.Shared.Helpers
             return GetDimmingProtocol(instance.Symbol);
         }
 
+        /// <summary>DMX subsystem membership: the fixture's Dimming Protocol canonicalizes to DMX
+        /// (<see cref="TurboSuite.Zones.Services.DimmingModuleResolver.Canonical"/> — case- and
+        /// whitespace-insensitive). The one membership test every DMX site uses.</summary>
+        public static bool IsDmx(FamilyInstance instance) =>
+            TurboSuite.Zones.Services.DimmingModuleResolver.Is(GetDimmingProtocol(instance), "DMX");
+
+        /// <summary>DALI subsystem membership — same rule as <see cref="IsDmx"/>.</summary>
+        public static bool IsDali(FamilyInstance instance) =>
+            TurboSuite.Zones.Services.DimmingModuleResolver.Is(GetDimmingProtocol(instance), "DALI");
+
         /// <summary>
         /// Get the canonical <see cref="Roles"/> value from a FamilySymbol's "TurboSuite Role" type
         /// parameter — the stable machine key that replaced name-matching. Returns
@@ -279,12 +289,14 @@ namespace TurboSuite.Shared.Helpers
                     if (Math.Abs(internalValue) < 0.001) return string.Empty;
                     try
                     {
+                        // "0.##" invariant, not F0: a fractional legacy value (12.5) must read back as
+                        // itself, not round to 13 before VoltageText keys it.
                         double volts = UnitUtils.ConvertFromInternalUnits(internalValue, UnitTypeId.Volts);
-                        return volts.ToString("F0");
+                        return volts.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
                     }
                     catch
                     {
-                        return internalValue.ToString("F0");
+                        return internalValue.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
                     }
                 }
                 if (param.StorageType == StorageType.Integer)

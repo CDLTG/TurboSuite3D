@@ -287,5 +287,24 @@ namespace TurboSuite.Tests.Schedule
             }
             wb.Save();
         }
+
+        [Fact]
+        public void ChoiceColumn_GetsListValidation_AndOffListTint()
+        {
+            var f1 = Page("F1", PageKind.Fixture,
+                Field("Dimming Protocol", PageKind.Fixture, SpecValueKind.Text, "010V"));
+
+            ScheduleWorkbookIo.WriteAddOnly(_path, new[] { f1 }, Meta());
+
+            using var wb = new XLWorkbook(_path);
+            var ws = wb.Worksheets.First(w => w.ConditionalFormats.Any());
+            var cf = ws.ConditionalFormats.Single();
+            string formula = cf.Values.Values.Single().Value;
+
+            Assert.Contains("NOT(OR(", formula);
+            Assert.Contains("=\"0-10V\"", formula);
+            Assert.Contains("=\"DMX\"", formula);
+            Assert.Contains("LEN(TRIM(", formula);
+        }
     }
 }

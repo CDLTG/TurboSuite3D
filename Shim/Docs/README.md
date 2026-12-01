@@ -28,7 +28,7 @@ Entries are grouped by **Classification** (alphabetically, empty classification 
 
 ### Variant Collapsing
 
-Multiple families that share a Type Mark (e.g. `Tape` / `Tape (Arc)` / `Tape (Hook)` for different geometric variants of the same spec) are collapsed to one row when every spec field matches. If any field differs, all variants stay as separate rows and are tinted amber in the grid with a tooltip — a hint to reconcile the parameters in Revit before generating the schedule.
+Multiple families that share a Type Mark (e.g. `Tape` / `Tape (Arc)` / `Tape (Hook)` for different geometric variants of the same spec) are collapsed to one row when every spec field matches. "Share" means Type Mark **identity** (`TypeMarkText`: trim + case-insensitive — `A1` and `a1 ` are one type, everywhere in TurboDocs); a merged row prints the group's most common spelling. The spec-field comparison itself (`SpecFieldsMatch`) stays raw on purpose — it exists to surface spelling differences. If any field differs, all variants stay as separate rows and are tinted amber in the grid with a tooltip — a hint to reconcile the parameters in Revit before generating the schedule.
 
 A **Specification Notes** block is appended after all fixture entries — up to 6 numbered notes (e.g., contractor instructions, approval requirements). Notes are editable in the UI with sensible defaults and persist across sessions. Empty notes are omitted and the remaining notes renumber sequentially.
 
@@ -164,7 +164,7 @@ Downloads spec-sheet PDFs and merges them into a single bookmarked PDF. A **Pack
 
 ### Fixture Package
 
-1. **Collects fixture and RPS types** — Scans placed `OST_LightingFixtures` and valid `OST_LightingDevices` for unique types with a "Data Sheet URL" parameter. Multiple families sharing a Type Mark collapse to one row; the "primary" variant is chosen by populated URL/CatalogNumber, then by base name (token-subset of all siblings — e.g. `Tape` is preferred over `Tape (Hook)` or `Bar Tape`).
+1. **Collects fixture and RPS types** — Scans placed `OST_LightingFixtures` and valid `OST_LightingDevices` for unique types with a "Data Sheet URL" parameter. Multiple families sharing a Type Mark (by identity — `TypeMarkText`) collapse to one row showing the most common spelling; saved per-row PDF paths/selection are keyed `Family|TypeMarkText.Key(mark)` and also match keys saved under an older spelling; the "primary" variant is chosen by populated URL/CatalogNumber, then by base name (token-subset of all siblings — e.g. `Tape` is preferred over `Tape (Hook)` or `Bar Tape`).
 2. **Downloads or loads spec sheets** — Resolves each "Data Sheet URL" by content (`DownloadService.FetchPdfAsync`): a web URL is fetched via HTTP, while a filesystem path (UNC share, rooted local path, or `file://` URI — Explorer "Copy as path" quotes are stripped) is read from disk. Alternatively a local PDF file browsed to in the grid is used. Users can set a **default local PDF** per catalog number (gold star) that persists across projects.
 3. **Stamps header/footer** — Adds a company header (logo, project name, date, Type Mark) and footer (address, phone, website) to every page (`CutSheetPdfService.MergeAndStamp`).
 4. **Merges into one PDF** — one output file, bookmarked at each type's first page. Password-protected PDFs render a placeholder page with the source URL.

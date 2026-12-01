@@ -1022,7 +1022,7 @@ public static class CountsWorkbookService
                 // Expand aliases ("Element/Tech", "Foo A.K.A. Bar") and index each under its normalized key.
                 foreach (string alias in ExpandMfrAliases(mfr))
                 {
-                    string key = NormalizeMfr(alias);
+                    string key = ManufacturerText.MatchKey(alias);
                     if (string.IsNullOrWhiteSpace(key)) continue;
                     result.TryAdd(key, entry);
                 }
@@ -1046,14 +1046,7 @@ public static class CountsWorkbookService
 
     private static string JoinLines(string s, string sep) => string.Join(sep, SplitLines(s));
 
-    private static readonly string[] MfrSuffixNoise =
-    {
-        "lighting", "lights", "light", "ltg",
-        "inc", "llc", "corp", "corporation", "co", "company",
-        "industries", "ltd", "group", "usa",
-    };
-
-    // Display-trim noise set (case-insensitive). Decoupled from MfrSuffixNoise so display
+    // Display-trim noise set (case-insensitive). Decoupled from ManufacturerText's match noise so display
     // tweaks don't perturb Rep Lists matching. Intentionally omits "lights" (kept for matching).
     private static readonly HashSet<string> MfrDisplayNoise =
         new(StringComparer.OrdinalIgnoreCase)
@@ -1063,33 +1056,19 @@ public static class CountsWorkbookService
             "industries", "ltd", "group", "usa",
         };
 
-    // Special-case mfr collapses applied before generic suffix-stripping in both
-    // NormalizeMfr (matching) and TrimMfrForDisplay (cosmetic). "Architectural" is kept
-    // as a generic word, but the specific phrase "Extant Architectural" collapses to
-    // "Extant" so the brand isn't split across two keys on Rep Lists.
-    private static string ApplyMfrSpecialCases(string raw)
-    {
-        if (string.IsNullOrWhiteSpace(raw)) return raw ?? string.Empty;
-        return System.Text.RegularExpressions.Regex.Replace(
-            raw,
-            @"\bExtant\s+Architectural\b",
-            "Extant",
-            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-    }
-
     /// <summary>
     /// Space-saving display trim for the Worksheet Mfr column. Strips trailing legal
     /// suffixes (Inc, LLC, Corp, Co, Company, Ltd, Industries, Group, USA) and lighting
     /// tokens (Lighting, Lights, Light, Ltg), then drops a trailing "and"/"&" left dangling
     /// by the strip (e.g. "AV Poles and Lighting" → "AV Poles"). Stops at the first
     /// non-noise token, never reduces below one remaining word, and preserves original
-    /// casing. Unlike NormalizeMfr this is cosmetic — not used for matching.
+    /// casing. Unlike ManufacturerText.MatchKey this is cosmetic — not used for matching.
     /// </summary>
     private static string TrimMfrForDisplay(string raw)
     {
         if (string.IsNullOrWhiteSpace(raw)) return raw ?? string.Empty;
 
-        raw = ApplyMfrSpecialCases(raw);
+        raw = ManufacturerText.ApplySpecialCases(raw);
 
         var tokens = raw.Trim()
             .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
@@ -1141,37 +1120,6 @@ public static class CountsWorkbookService
             string t = p.Trim();
             if (!string.IsNullOrWhiteSpace(t)) yield return t;
         }
-    }
-
-    /// <summary>
-    /// Normalizes a Mfr name for equality matching: lowercases, strips punctuation, collapses
-    /// whitespace, and removes trailing generic-suffix tokens (Lighting, Inc, LLC, etc.) so that
-    /// "Pure Edge Lighting" and "Pure Edge" collapse to the same key.
-    /// </summary>
-    private static string NormalizeMfr(string raw)
-    {
-        if (string.IsNullOrWhiteSpace(raw)) return string.Empty;
-
-        raw = ApplyMfrSpecialCases(raw);
-
-        var sb = new System.Text.StringBuilder(raw.Length);
-        foreach (char ch in raw)
-        {
-            if (char.IsLetterOrDigit(ch)) sb.Append(char.ToLowerInvariant(ch));
-            else if (char.IsWhiteSpace(ch) || ch == '-' || ch == '.' || ch == ',' || ch == '&' || ch == '\'')
-                sb.Append(' ');
-            // other punctuation dropped
-        }
-
-        var tokens = sb.ToString()
-            .Split(' ', StringSplitOptions.RemoveEmptyEntries)
-            .ToList();
-
-        // Strip trailing generic-suffix tokens, but never down to zero tokens.
-        while (tokens.Count > 1 && MfrSuffixNoise.Contains(tokens[^1]))
-            tokens.RemoveAt(tokens.Count - 1);
-
-        return string.Join(" ", tokens);
     }
 
     /// <summary>
@@ -1250,7 +1198,7 @@ public static class CountsWorkbookService
 
         foreach (var row in rows)
         {
-            string key = NormalizeMfr(row.Mfr);
+            string key = ManufacturerText.MatchKey(row.Mfr);
             if (!string.IsNullOrWhiteSpace(key) &&
                 directory.TryGetValue(key, out var entry) &&
                 !string.IsNullOrWhiteSpace(entry.Rep))

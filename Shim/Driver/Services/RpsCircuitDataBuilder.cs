@@ -6,6 +6,7 @@ using Autodesk.Revit.DB;
 using TurboSuite.Abstractions;
 using TurboSuite.Driver.Models;
 using TurboSuite.Shared.Helpers;
+using TurboSuite.Zones.Services;
 
 namespace TurboSuite.Driver.Services
 {
@@ -117,10 +118,12 @@ namespace TurboSuite.Driver.Services
                         .SelectMany(a => a.Segments ?? new List<FixtureSegment>())
                         .Any(s => s.IsSplit);
 
+                // Standard spelling for a recognized protocol, so two spellings of one protocol show once;
+                // off-list shows as authored.
                 string dimming = string.Join(" / ",
                     rpsFixtures
                         .Where(f => !string.IsNullOrWhiteSpace(f.DimmingProtocol))
-                        .Select(f => f.DimmingProtocol)
+                        .Select(f => DimmingModuleResolver.Canonical(f.DimmingProtocol) ?? f.DimmingProtocol.Trim())
                         .Distinct(StringComparer.OrdinalIgnoreCase));
 
                 // On a tie no family is preferred: nothing to recommend or swap to.

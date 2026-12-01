@@ -69,6 +69,40 @@ namespace TurboSuite.Tests.Driver
             Assert.True(r.Matches);
         }
 
+        [Theory]
+        [InlineData("24 V", "24V")]
+        [InlineData("24VDC", "24 Volts")]
+        [InlineData("24", "24 V")]      // a legacy Double-typed family reads back as a bare "24"
+        public void VoltageSpellingVariants_Match_ShownValuesStayRaw(string fixtureV, string driverV)
+        {
+            var r = DriverMatchDiagnostic.Compare(Fixture(voltage: fixtureV), Driver(voltage: driverV));
+            var v = Check(r, "Voltage");
+            Assert.Equal(MatchVerdict.Pass, v.Verdict);
+            Assert.True(r.Matches);
+            Assert.Equal(fixtureV, v.FixtureValue);
+            Assert.Equal(driverV, v.DriverValue);
+        }
+
+        [Fact]
+        public void VoltageRangeFallback_DoesNotMatchSingleVoltage()
+        {
+            var r = DriverMatchDiagnostic.Compare(Fixture(voltage: "12/24 V"), Driver(voltage: "24 V"));
+            Assert.Equal(MatchVerdict.Fail, Check(r, "Voltage").Verdict);
+            Assert.False(r.Matches);
+
+            var same = DriverMatchDiagnostic.Compare(Fixture(voltage: "12/24 V"), Driver(voltage: "12/24 v"));
+            Assert.Equal(MatchVerdict.Pass, Check(same, "Voltage").Verdict);
+        }
+
+        [Fact]
+        public void ZeroDriverVoltage_IsUndeclared_NotAWildcard()
+        {
+            var r = DriverMatchDiagnostic.Compare(Fixture(voltage: "24 V"), Driver(voltage: "0"));
+            var v = Check(r, "Voltage");
+            Assert.Equal(MatchVerdict.Fail, v.Verdict);
+            Assert.Contains("blank", v.Reason);
+        }
+
         [Fact]
         public void BlankDriverVoltageIsNotWildcard_Fails()
         {
@@ -141,6 +175,65 @@ namespace TurboSuite.Tests.Driver
             Assert.True(r.Matches);
             Assert.Equal(MatchVerdict.Info, Check(r, "Wattage").Verdict);
             Assert.False(Check(r, "Wattage").IsHardGate);
+        }
+
+        [Theory]
+        [InlineData("0-10 V", "0-10V")]
+        [InlineData("0 - 10V", "0-10v")]
+        [InlineData("dmx", "DMX")]
+        public void DimmingSpellingVariants_Match_ShownValuesStayRaw(string fixtureD, string driverD)
+        {
+            var r = DriverMatchDiagnostic.Compare(Fixture(dimming: fixtureD), Driver(dimming: driverD));
+            var d = Check(r, "Dimming Protocol");
+            Assert.Equal(MatchVerdict.Pass, d.Verdict);
+            Assert.Equal(fixtureD, d.FixtureValue);
+            Assert.Equal(driverD, d.DriverValue);
+        }
+
+        [Fact]
+        public void OffListDimming_NeverMatches_EvenAgainstItself()
+        {
+            var r = DriverMatchDiagnostic.Compare(Fixture(dimming: "010V"), Driver(dimming: "010V"));
+            var d = Check(r, "Dimming Protocol");
+            Assert.Equal(MatchVerdict.Fail, d.Verdict);
+            Assert.Contains("not a recognized Dimming Protocol", d.Reason);
+            Assert.Contains("fixture value '010V'", d.Reason);
+            Assert.False(r.Matches);
+        }
+
+        [Fact]
+        public void OffListDriverDimming_NamesTheDriverSide()
+        {
+            var r = DriverMatchDiagnostic.Compare(Fixture(dimming: "0-10V"), Driver(dimming: "Lutron"));
+            Assert.Contains("driver value 'Lutron'", Check(r, "Dimming Protocol").Reason);
+        }
+
+        [Fact]
+        public void OffListDimming_TbdStillMatches()
+        {
+            var r = DriverMatchDiagnostic.Compare(Fixture(dimming: "010V"), Driver(isTbd: true));
+            Assert.True(r.Matches);
+        }
+
+        [Theory]
+        [InlineData("Pure Edge", "Pure Edge Lighting")]
+        [InlineData("PURE EDGE LIGHTING, INC.", "pure edge")]
+        [InlineData("Extant Architectural", "Extant")]
+        public void ManufacturerVariants_Pass_ShownValuesStayRaw(string fixtureM, string driverM)
+        {
+            var r = DriverMatchDiagnostic.Compare(Fixture(mfr: fixtureM), Driver(mfr: driverM));
+            var m = Check(r, "Manufacturer");
+            Assert.Equal(MatchVerdict.Pass, m.Verdict);
+            Assert.Equal(fixtureM, m.FixtureValue);
+            Assert.Equal(driverM, m.DriverValue);
+        }
+
+        [Fact]
+        public void PunctuationOnlyManufacturer_IsBlank_NotAMatch()
+        {
+            var r = DriverMatchDiagnostic.Compare(Fixture(mfr: "--"), Driver(mfr: "."));
+            Assert.Equal(MatchVerdict.Warn, Check(r, "Manufacturer").Verdict);
+            Assert.Contains("blank on one side", Check(r, "Manufacturer").Reason);
         }
     }
 }

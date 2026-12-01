@@ -9,6 +9,7 @@ using Microsoft.Win32;
 using TurboSuite.Docs.Models;
 using TurboSuite.Docs.Services;
 using TurboSuite.Shared.ViewModels;
+using TurboSuite.Shared.Helpers;
 
 namespace TurboSuite.Docs.ViewModels;
 
@@ -109,19 +110,24 @@ public class CutSheetsViewModel : ViewModelBase
         //   2. "Base name" — variant whose tokens are a subset of every sibling's
         //      (e.g. "Tape" beats "Tape (Hook)", "Tape - Hook", "Bar Tape", "Circular Tape").
         //   3. Shortest family name, then alphabetical.
+        // Grouped by Type Mark identity (TypeMarkText: "A1" / "a1 " are one type); the kept row shows the
+        // group's most common spelling.
         var deduped = fixtures
-            .GroupBy(f => f.TypeMark)
-            .Select(PickPrimary);
+            .GroupBy(f => f.TypeMark, TypeMarkText.Comparer)
+            .Select(g =>
+            {
+                var primary = PickPrimary(g);
+                primary.TypeMark = TypeMarkText.DisplaySpelling(g.Select(f => f.TypeMark));
+                return primary;
+            });
         Fixtures = new ObservableCollection<FixtureSpecModel>(deduped);
 
         var settings = DocsSettingsService.Load();
 
         foreach (var fixture in Fixtures)
         {
-            var key = SettingsKey(fixture);
-
             // Priority: per-project local path > global default by catalog number
-            if (settings.LocalPdfPaths.TryGetValue(key, out var path) && File.Exists(path))
+            if (FindBySettingsKey(settings.LocalPdfPaths, fixture) is { } path && File.Exists(path))
             {
                 fixture.LocalPdfPath = path;
             }
@@ -141,7 +147,7 @@ public class CutSheetsViewModel : ViewModelBase
             }
 
             if (settings.SelectedTypeMarks.Count > 0)
-                fixture.IsSelected = settings.SelectedTypeMarks.Contains(key);
+                fixture.IsSelected = settings.SelectedTypeMarks.Any(k => SettingsKeyMatches(k, fixture));
         }
 
         BrowseLocalPdfCommand = new RelayCommand<FixtureSpecModel>(ExecuteBrowseLocalPdf);
@@ -217,8 +223,29 @@ public class CutSheetsViewModel : ViewModelBase
     }
 
     // Composite key keeps multiple families that share a Type Mark
-    // (e.g. "Tape" / "Tape (Arc)" / "Tape (Hook)") from sharing settings rows.
-    private static string SettingsKey(FixtureSpecModel f) => $"{f.FamilyName}|{f.TypeMark}";
+    // (e.g. "Tape" / "Tape (Arc)" / "Tape (Hook)") from sharing settings rows. The mark half is the
+    // Type Mark identity key (TypeMarkText.Key), so the key doesn't move when the shown spelling does.
+    private static string SettingsKey(FixtureSpecModel f) => $"{f.FamilyName}|{TypeMarkText.Key(f.TypeMark)}";
+
+    // Read-side tolerance for keys saved before the mark half was normalized ("Tape|a1 "): match on the
+    // exact family plus the Type Mark identity. An exact (normalized) hit is tried first.
+    private static bool SettingsKeyMatches(string saved, FixtureSpecModel f)
+    {
+        int bar = saved.LastIndexOf('|');
+        return bar >= 0
+            && string.Equals(saved.Substring(0, bar), f.FamilyName, StringComparison.Ordinal)
+            && TypeMarkText.Comparer.Equals(saved.Substring(bar + 1), f.TypeMark);
+    }
+
+    private static string? FindBySettingsKey(Dictionary<string, string> map, FixtureSpecModel f)
+    {
+        if (map.TryGetValue(SettingsKey(f), out var exact)) return exact;
+        foreach (var kv in map)
+        {
+            if (SettingsKeyMatches(kv.Key, f)) return kv.Value;
+        }
+        return null;
+    }
 
     private static FixtureSpecModel PickPrimary(IEnumerable<FixtureSpecModel> group)
     {

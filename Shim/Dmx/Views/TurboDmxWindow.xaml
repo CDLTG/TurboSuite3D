@@ -88,7 +88,8 @@
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Text="TurboDMX" FontSize="16" FontWeight="SemiBold" Foreground="White"
                                VerticalAlignment="Center"/>
-                    <TextBlock Text="{Binding SummaryText}" Foreground="White" Opacity="0.85"
+                    <TextBlock Text="{Binding SummaryText}" ToolTip="{Binding SummaryToolTip}"
+                               Foreground="White" Opacity="0.85"
                                VerticalAlignment="Center" Margin="12,0,0,0"/>
                 </StackPanel>
             </Border>

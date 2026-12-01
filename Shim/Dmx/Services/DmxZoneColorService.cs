@@ -77,8 +77,7 @@ namespace TurboSuite.Dmx.Services
                 // would cross-color a DALI loop that happens to share a zone name. Scope on Dimming Protocol
                 // — the same membership rule the DMX reader uses.
                 if (!(fi is FamilyInstance inst)) continue;
-                if (!ParameterHelper.GetDimmingProtocol(inst).Trim()
-                        .Equals("DMX", StringComparison.OrdinalIgnoreCase)) continue;
+                if (!ParameterHelper.IsDmx(inst)) continue;
 
                 string zone = fi.LookupParameter(DmxParameterNames.ControlZone)?.AsString()?.Trim();
                 if (!string.IsNullOrEmpty(zone) && zoneColors.TryGetValue(zone, out var col))
@@ -216,9 +215,7 @@ namespace TurboSuite.Dmx.Services
             return result;
         }
 
-        private static bool IsDmx(FamilyInstance fi)
-            => ParameterHelper.GetDimmingProtocol(fi).Trim()
-                .Equals("DMX", StringComparison.OrdinalIgnoreCase);
+        private static bool IsDmx(FamilyInstance fi) => ParameterHelper.IsDmx(fi);
 
         private static OverrideGraphicSettings MakeOverride(DmxColor c, ElementId solidFill)
         {

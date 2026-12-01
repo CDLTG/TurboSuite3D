@@ -66,6 +66,15 @@ namespace TurboSuite.Dmx.Input
         public double DeratingFactorRaw { get; set; }
     }
 
+    /// <summary>A Lighting Device type skipped from the driver pool because its <c>Voltage</c> is declared but
+    /// isn't a single voltage (<c>12/24 V</c>, <c>UNV</c>, <c>24 W</c> — see <c>VoltageText</c>). Surfaced in
+    /// the window summary so the designer can fix the family instead of the driver silently vanishing.</summary>
+    public sealed class DmxUnreadableVoltage
+    {
+        public string Name { get; set; } = "";
+        public string RawVoltage { get; set; } = "";
+    }
+
     /// <summary>The full read-only snapshot the reader hands the window: every DMX fixture, plus the
     /// discovered decoder/driver candidate pools. The window groups, declares loops, and solves off this.</summary>
     public sealed class DmxModelSnapshot
@@ -73,5 +82,9 @@ namespace TurboSuite.Dmx.Input
         public IReadOnlyList<DmxFixtureReading> Fixtures { get; set; } = new List<DmxFixtureReading>();
         public IReadOnlyList<DmxDecoderCandidate> DecoderCandidates { get; set; } = new List<DmxDecoderCandidate>();
         public IReadOnlyList<DmxDriverCandidate> DriverCandidates { get; set; } = new List<DmxDriverCandidate>();
+
+        /// <summary>Non-decoder device types whose non-blank Voltage fails the single-voltage shape. Blank-Voltage
+        /// devices are not listed — they are simply not drivers.</summary>
+        public IReadOnlyList<DmxUnreadableVoltage> UnreadableVoltageDrivers { get; set; } = new List<DmxUnreadableVoltage>();
     }
 }

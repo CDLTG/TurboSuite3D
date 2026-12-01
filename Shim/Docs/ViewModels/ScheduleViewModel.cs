@@ -7,6 +7,7 @@ using Microsoft.Win32;
 using TurboSuite.Docs.Models;
 using TurboSuite.Docs.Services;
 using TurboSuite.Shared.ViewModels;
+using TurboSuite.Shared.Helpers;
 
 namespace TurboSuite.Docs.ViewModels;
 
@@ -111,8 +112,11 @@ public class ScheduleViewModel : ViewModelBase
         UseNewLayout = settings.ScheduleUseNewLayout;
         if (settings.ScheduleSelectedTypeMarks.Count > 0)
         {
+            // Saved marks match by Type Mark identity, so a selection saved under another spelling still applies.
+            var selected = new System.Collections.Generic.HashSet<string>(
+                settings.ScheduleSelectedTypeMarks, TypeMarkText.Comparer);
             foreach (var fixture in Fixtures)
-                fixture.IsSelected = settings.ScheduleSelectedTypeMarks.Contains(fixture.TypeMark);
+                fixture.IsSelected = selected.Contains(fixture.TypeMark);
         }
 
         // Load specification notes (fall back to defaults if none saved)
@@ -140,15 +144,18 @@ public class ScheduleViewModel : ViewModelBase
 
     // Collapse multiple families that share a Type Mark into one row, but only
     // when every spec field matches across the group. Variants that disagree
-    // stay as separate rows so the discrepancy is visible to the user.
+    // stay as separate rows so the discrepancy is visible to the user. Grouped by
+    // Type Mark identity (TypeMarkText: "A1" / "a1 " are one type); a merged row
+    // shows the group's most common spelling.
     private static System.Collections.Generic.IEnumerable<ScheduleFixtureModel> CollapseIdenticalVariants(
         System.Collections.Generic.List<ScheduleFixtureModel> fixtures)
     {
-        foreach (var group in fixtures.GroupBy(f => f.TypeMark))
+        foreach (var group in fixtures.GroupBy(f => f.TypeMark, TypeMarkText.Comparer))
         {
             var rows = group.ToList();
             if (rows.Count == 1 || rows.Skip(1).All(r => SpecFieldsMatch(rows[0], r)))
             {
+                rows[0].TypeMark = TypeMarkText.DisplaySpelling(rows.Select(r => r.TypeMark));
                 yield return rows[0];
             }
             else

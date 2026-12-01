@@ -5,6 +5,7 @@ using System.Linq;
 using TurboSuite.Driver.Models;
 using TurboSuite.Driver.Services;
 using TurboSuite.Shared.ViewModels;
+using TurboSuite.Shared.Helpers;
 
 namespace TurboSuite.Driver.ViewModels
 {
@@ -185,11 +186,12 @@ namespace TurboSuite.Driver.ViewModels
         // ---- Detail pane ----
 
         public List<GroupedFixture> GroupedFixtures => _data.Fixtures
-            .GroupBy(f => new { f.TypeMark, f.Comments, LinearLength = Math.Round(f.LinearLength, 4) })
+            // Type Mark groups by identity (TypeMarkText.Key); the row shows the group's most common spelling.
+            .GroupBy(f => new { Mark = TypeMarkText.Key(f.TypeMark), f.Comments, LinearLength = Math.Round(f.LinearLength, 4) })
             .Select(g => new GroupedFixture
             {
                 Quantity = g.Count(),
-                TypeMark = g.Key.TypeMark,
+                TypeMark = TypeMarkText.DisplaySpelling(g.Select(f => f.TypeMark)),
                 Comments = g.Key.Comments,
                 LinearLength = g.Key.LinearLength
             })

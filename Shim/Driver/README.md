@@ -125,8 +125,16 @@ tab's UI is `Shim/Driver/Views/DriverMatchView.xaml`.
 - **The checks mirror the real matcher.** Hard gates (a failure blocks the pair): **valid driver**
   (`Power` is a positive whole multiple of `Sub-Driver Power` — shared with the candidate-pool collector
   via `Core/Driver/Services/DriverValidity.cs`), **Voltage**, **Dimming Protocol** (both: driver's must be
-  non-blank and equal the fixture's, case-insensitive — blank is **not** a wildcard). Soft: **Manufacturer**
-  (a mismatch still matches, just loses the ranking). **Wattage** is info-only — a linear fixture carries
+  declared and equal the fixture's — blank is **not** a wildcard). Voltage compares on
+  `VoltageText.MatchKey` (`Core/Shared/Helpers`), never the raw text: a single voltage keys to its number
+  (`24 V` = `24V` = `24VDC` = a legacy Double `24`), anything else (`12/24 V`, `UNV`) keys to its trimmed
+  text and matches only the same text, case-insensitive. Dimming compares on
+  `DimmingModuleResolver.Canonical` (`0-10 V` = `0-10V`, `dmx` = `DMX`); an **off-list** value never matches a
+  real driver — not even the same off-list text — so the circuit falls to TBD, Driver Match says "not a
+  recognized Dimming Protocol", and TurboDriver's no-match warning names the value. Soft: **Manufacturer**
+  (a mismatch still matches, just loses the ranking), compared on `ManufacturerText.MatchKey`
+  (`Core/Shared/Helpers` — the Counts Rep Lists normalizer: lowercase, punctuation stripped, trailing
+  Lighting/Inc/LLC/Co/… dropped), so `Pure Edge` = `Pure Edge Lighting, Inc.` Shown values stay raw. **Wattage** is info-only — a linear fixture carries
   no type-level wattage, so it never gates. The **TBD** placeholder is the one wildcard: it matches
   anything. `Core/Driver/Services/DriverMatchDiagnostic.cs` is the pure comparison (oracle-tested;
   `CompareFamily` runs the per-pair `Compare` over each type); it must stay in **lockstep** with
@@ -158,9 +166,9 @@ The TBD placeholder driver is likewise identified by Role `DriverPlaceholder` (w
 |-----------|------|---------|
 | `Remote Power Supply` | Yes/No (Integer) | Identifies fixtures that need remote power supplies |
 | `Power` | Double (Watts) | Fixture wattage for driver sizing |
-| `Manufacturer` | Text | Matched against driver manufacturer |
+| `Manufacturer` | Text | Matched against driver manufacturer, via `ManufacturerText.MatchKey` |
 | `Dimming Protocol` | Text | Protocol matching (e.g., 0-10V, ELV, DMX) |
-| `Voltage` | Double/Text/Integer | Operating voltage matching |
+| `Voltage` | Text (legacy Double/Integer read too) | Operating voltage matching, via `VoltageText.MatchKey` |
 
 **On Lighting Fixture instances:**
 
@@ -177,9 +185,9 @@ The TBD placeholder driver is likewise identified by Role `DriverPlaceholder` (w
 | `Power` | Double (Watts) | Total driver capacity (must be integer multiple of Sub-Driver Power) |
 | `Sub-Driver Power` | Double (Watts) | Wattage per sub-driver channel |
 | `Maximum Fixtures` | Integer | Max fixtures per driver (0 = no limit) |
-| `Manufacturer` | Text | For manufacturer-match scoring |
+| `Manufacturer` | Text | For manufacturer-match scoring, via `ManufacturerText.MatchKey` |
 | `Dimming Protocol` | Text | For protocol-match scoring |
-| `Voltage` | Double/Text/Integer | For voltage-match scoring |
+| `Voltage` | Text (legacy Double/Integer read too) | Voltage hard gate, via `VoltageText.MatchKey` |
 | `Catalog Number1` | Text | Display in recommendation UI |
 
 Device instances carry `Switch ID` (Text), written by TurboDriver (e.g. `X01a`, `X01b`; see step 8).

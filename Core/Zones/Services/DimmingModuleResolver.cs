@@ -72,8 +72,8 @@ namespace TurboSuite.Zones.Services
         /// panel-breakdown color converter keep working unchanged. If brands ever diverge on which
         /// module a protocol uses, this table moves into BrandConfig.
         ///
-        /// Matching is case-insensitive and trimmed, but literal on hyphens and spacing — "0-10V"
-        /// must be authored exactly.
+        /// Lookups go through <see cref="Canonical"/>: case-insensitive and whitespace-insensitive
+        /// (outer and inner), literal on hyphens — "0 - 10 V" is 0-10V, "010V" is off-list.
         /// </summary>
         private static readonly Dictionary<string, Entry> Map =
             new Dictionary<string, Entry>(StringComparer.OrdinalIgnoreCase)
@@ -113,6 +113,32 @@ namespace TurboSuite.Zones.Services
             Map.Keys.OrderBy(k => k, StringComparer.OrdinalIgnoreCase).ToList();
 
         /// <summary>
+        /// The one owner of how a raw Dimming Protocol value is read: the accepted spelling of a
+        /// recognized value, or null for blank / off-list. Case-insensitive and blind to <i>all</i>
+        /// whitespace (<c>" relay "</c>, <c>"0 - 10V"</c>, <c>"dmx"</c> → <c>RELAY</c>, <c>0-10V</c>,
+        /// <c>DMX</c>); hyphens are literal, so <c>"010V"</c> stays off-list. Every consumer that compares
+        /// or keys on Dimming Protocol goes through here — never the raw string.
+        /// </summary>
+        public static string? Canonical(string? raw)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) return null;
+
+            var stripped = new System.Text.StringBuilder(raw!.Length);
+            foreach (char c in raw)
+                if (!char.IsWhiteSpace(c)) stripped.Append(c);
+
+            return CanonicalByKey.TryGetValue(stripped.ToString(), out string? accepted) ? accepted : null;
+        }
+
+        /// <summary>True when <paramref name="raw"/> canonicalizes to <paramref name="protocol"/> (an
+        /// accepted spelling, e.g. <c>"DMX"</c>) — the subsystem membership test.</summary>
+        public static bool Is(string? raw, string protocol) =>
+            string.Equals(Canonical(raw), protocol, StringComparison.Ordinal);
+
+        private static readonly Dictionary<string, string> CanonicalByKey =
+            Map.Keys.ToDictionary(k => k, k => k, StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>
         /// Resolves the module type and display protocol for one circuit from its member
         /// fixtures' raw Dimming Protocol values.
         /// </summary>
@@ -122,9 +148,11 @@ namespace TurboSuite.Zones.Services
         /// </param>
         public static DimmingResolution Resolve(IEnumerable<string?>? fixtureProtocols)
         {
-            // Dedupe case-insensitively but keep the first-seen spelling, then sort so the
-            // display string — and the module key chosen below — do not depend on the order
-            // Revit happened to enumerate the circuit's elements in.
+            // Each value reads as its canonical spelling when recognized ("0-10 V" and "0-10V" are one
+            // protocol, shown "0-10V"), else its trimmed text (off-list, shown as authored so the flag
+            // names what the reader will find on the fixture). Dedupe case-insensitively, then sort so
+            // the display string — and the module key chosen below — do not depend on the order Revit
+            // happened to enumerate the circuit's elements in.
             var declared = new List<string>();
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             if (fixtureProtocols != null)
@@ -132,9 +160,9 @@ namespace TurboSuite.Zones.Services
                 foreach (string? raw in fixtureProtocols)
                 {
                     if (string.IsNullOrWhiteSpace(raw)) continue;
-                    string trimmed = raw!.Trim();
-                    if (seen.Add(trimmed))
-                        declared.Add(trimmed);
+                    string value = Canonical(raw) ?? raw!.Trim();
+                    if (seen.Add(value))
+                        declared.Add(value);
                 }
             }
             declared.Sort(StringComparer.OrdinalIgnoreCase);

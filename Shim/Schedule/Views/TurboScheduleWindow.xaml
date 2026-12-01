@@ -93,6 +93,57 @@
                                    MouseLeftButtonUp="UrlGlyph_Click"
                                    Visibility="{Binding ShowUrlButton, Converter={StaticResource BoolToVisibility}}"/>
                     </Grid>
+                    <!-- Autocomplete editor: an open-set field (Manufacturer). Free entry, completing from the
+                         spellings already on Lighting Fixture + Device types (SpecField.Suggestions). Text binds
+                         straight to Value; the field's own spelling is always in the list, so the load-time
+                         text match can't re-case it and dirty the field. -->
+                    <Grid Grid.Column="1" Visibility="{Binding HasSuggestions, Converter={StaticResource BoolToVisibility}}"
+                          ToolTip="{Binding StateToolTip}" ToolTipService.ShowDuration="30000"
+                          ToolTipService.ShowOnDisabled="True">
+                        <ComboBox IsEditable="True" IsTextSearchEnabled="True" StaysOpenOnEdit="True"
+                                  ItemsSource="{Binding Suggestions}"
+                                  Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}"
+                                  IsEnabled="{Binding IsEditable}"
+                                  VerticalContentAlignment="Center" Height="20" Padding="3,0"/>
+                        <TextBlock Text="{Binding Placeholder}" IsHitTestVisible="False" FontStyle="Italic"
+                                   Foreground="#999999" VerticalAlignment="Center" Margin="6,0,0,0"
+                                   Visibility="{Binding ShowPlaceholder, Converter={StaticResource BoolToVisibility}}"/>
+                        <TextBlock Text="🔒" IsHitTestVisible="False" HorizontalAlignment="Right"
+                                   VerticalAlignment="Center" Margin="0,0,22,0" Foreground="#999999" FontSize="9"
+                                   Visibility="{Binding IsReadOnly, Converter={StaticResource BoolToVisibility}}"/>
+                    </Grid>
+                    <!-- Choice editor: a closed-vocabulary field (Dimming Protocol). Pick-only; a stored
+                         off-list value appears as an extra amber entry until replaced, and a recognized
+                         variant ("dmx") shows its standard entry selected without being rewritten
+                         (SpecField.DisplayChoice). Selection binds by text, so the items can be rebuilt. -->
+                    <Grid Grid.Column="1" Visibility="{Binding HasChoices, Converter={StaticResource BoolToVisibility}}"
+                          ToolTip="{Binding StateToolTip}" ToolTipService.ShowDuration="30000"
+                          ToolTipService.ShowOnDisabled="True">
+                        <ComboBox ItemsSource="{Binding ChoiceItems}" SelectedValuePath="Text"
+                                  SelectedValue="{Binding DisplayChoice}"
+                                  IsEnabled="{Binding IsEditable}"
+                                  VerticalContentAlignment="Center" Height="20" Padding="3,0">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Padding="2,0" Margin="-2,0">
+                                        <TextBlock Text="{Binding Text}"/>
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsOffList}" Value="True">
+                                                        <Setter Property="Background" Value="#FFF3CD"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                    </Border>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <TextBlock Text="{Binding Placeholder}" IsHitTestVisible="False" FontStyle="Italic"
+                                   Foreground="#999999" VerticalAlignment="Center" Margin="6,0,0,0"
+                                   Visibility="{Binding ShowPlaceholder, Converter={StaticResource BoolToVisibility}}"/>
+                    </Grid>
                     <!-- Checkbox editor: Yes/No params. Disabled (greyed) when read-only or n/a. Bound to
                          the nullable BoolValueNullable so a mixed ⟨varies⟩ value shows the native
                          indeterminate dash; IsThreeState stays false so a click resolves it to a definite
@@ -236,6 +287,11 @@
                             <Ellipse Width="6" Height="6" Margin="0,0,5,0" VerticalAlignment="Center"
                                      Fill="{StaticResource HeaderBlueBrush}"
                                      Visibility="{Binding IsDirty, Converter={StaticResource BoolToVisibility}}"/>
+                            <!-- Amber: this Type Mark is spelled more than one way across its types
+                                 (A1 / a1 / "A1 ") — one type to TurboSuite, flagged for a Type Properties fix. -->
+                            <Ellipse Width="6" Height="6" Margin="0,0,5,0" VerticalAlignment="Center"
+                                     Fill="#E0A100" ToolTip="{Binding SpellingsToolTip}"
+                                     Visibility="{Binding HasMixedSpellings, Converter={StaticResource BoolToVisibility}}"/>
                             <TextBlock Text="{Binding TypeMark}"/>
                         </StackPanel>
                     </DataTemplate>
@@ -250,8 +306,16 @@
                     Style="{StaticResource RevitButtonStyle}" Command="{Binding NextCommand}" ToolTip="Next type">
                 <Path Data="M 0,0 L 7,6 L 0,12 Z" Stretch="Uniform" Width="7" Height="11" Style="{StaticResource NavArrowStyle}"/>
             </Button>
-            <TextBlock Grid.Column="4" Text="{Binding PagePositionText}" VerticalAlignment="Center"
-                       Foreground="{StaticResource TextSecondaryBrush}"/>
+            <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock Text="{Binding PagePositionText}" VerticalAlignment="Center"
+                           Foreground="{StaticResource TextSecondaryBrush}"/>
+                <!-- Mixed Type Mark spellings on this page: "(!) N spellings", hover lists them quoted.
+                     Read-only — the fix is in Revit Type Properties. -->
+                <TextBlock Text="{Binding CurrentPage.SpellingsNote}" VerticalAlignment="Center" Margin="10,0,0,0"
+                           Foreground="#9A6A00" FontWeight="SemiBold"
+                           ToolTip="{Binding CurrentPage.SpellingsToolTip}" ToolTipService.ShowDuration="30000"
+                           Visibility="{Binding CurrentPage.HasMixedSpellings, Converter={StaticResource BoolToVisibility}}"/>
+            </StackPanel>
 
             <!-- Read-only reference: every type (placed or not) carrying the current Type Mark — what a
                  Save writes to. Display-only, never written back; trimmed so a long list can't push the

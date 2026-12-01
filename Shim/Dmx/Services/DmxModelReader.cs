@@ -7,6 +7,7 @@ using TurboSuite.Dmx.Input;
 using TurboSuite.Dmx.Services;
 using TurboSuite.Shared.Constants;
 using TurboSuite.Shared.Helpers;
+using TurboSuite.Zones.Services;
 
 namespace TurboSuite.Dmx.Services
 {
@@ -24,12 +25,17 @@ namespace TurboSuite.Dmx.Services
 
         public DmxModelReader(Document doc) => _doc = doc;
 
-        public DmxModelSnapshot Read() => new DmxModelSnapshot
+        public DmxModelSnapshot Read()
         {
-            Fixtures = ReadFixtures(),
-            DecoderCandidates = ReadDecoderCandidates(),
-            DriverCandidates = ReadDriverCandidates(),
-        };
+            var unreadable = new List<DmxUnreadableVoltage>();
+            return new DmxModelSnapshot
+            {
+                Fixtures = ReadFixtures(),
+                DecoderCandidates = ReadDecoderCandidates(),
+                DriverCandidates = ReadDriverCandidates(unreadable),
+                UnreadableVoltageDrivers = unreadable,
+            };
+        }
 
         // ── DMX fixtures (OST_LightingFixtures with a DMX Channels value) ──────────────────────────
         private List<DmxFixtureReading> ReadFixtures()
@@ -49,8 +55,8 @@ namespace TurboSuite.Dmx.Services
                 // TurboZones' protocol-based routing on a mis-authored fixture, silently dropping its
                 // circuit. Now DMX Channels is read for the math only; a DMX fixture with 0 channels flows
                 // through to be reported as a zero-channel error by DmxZoneBuilder.)
-                string protocol = ReadStringIT(fi, ParameterNames.DimmingProtocol).Trim();
-                if (!protocol.Equals("DMX", System.StringComparison.OrdinalIgnoreCase)) continue;
+                // Read instance→type (either binding), then the shared canonical test (case/whitespace-blind).
+                if (!DimmingModuleResolver.Is(ReadStringIT(fi, ParameterNames.DimmingProtocol), "DMX")) continue;
 
                 // DMX Channels is typically a TYPE param; Control Zone is instance. Read both with an
                 // instance→type fallback so the reader works however the shared params are bound.
@@ -112,26 +118,35 @@ namespace TurboSuite.Dmx.Services
         }
 
         // ── Driver candidates: device family types that are NOT decoders but carry a voltage ─────────
-        private List<DmxDriverCandidate> ReadDriverCandidates()
+        // Voltage is free Text, parsed through VoltageText ("24 V", "24VDC" → 24). A declared Voltage that
+        // isn't a single voltage ("12/24 V", "UNV") can't be packed, so it's reported in `unreadable` rather
+        // than silently dropped. Blank (or zero) Voltage just means "not a driver" and stays silent.
+        private List<DmxDriverCandidate> ReadDriverCandidates(List<DmxUnreadableVoltage> unreadable)
         {
-            return DeviceSymbols()
-                .Where(s => ReadInt(s, DmxParameterNames.DmxChannels) <= 0)
-                .Select(s => new
+            var result = new List<DmxDriverCandidate>();
+            foreach (var s in DeviceSymbols().Where(s => ReadInt(s, DmxParameterNames.DmxChannels) <= 0))
+            {
+                string raw = ParameterHelper.GetVoltage(s);
+                if (string.IsNullOrWhiteSpace(raw)) continue;
+
+                if (!VoltageText.TryParseVolts(raw, out double volts))
                 {
-                    Symbol = s,
-                    Volts = ParseDouble(ParameterHelper.GetVoltage(s)),
-                })
-                .Where(x => x.Volts > 0)
-                .Select(x => new DmxDriverCandidate
+                    unreadable.Add(new DmxUnreadableVoltage { Name = SymbolName(s), RawVoltage = raw.Trim() });
+                    continue;
+                }
+                if (volts <= 0) continue;
+
+                result.Add(new DmxDriverCandidate
                 {
-                    TypeId = x.Symbol.UniqueId,
-                    Name = SymbolName(x.Symbol),
-                    TypeMark = StringOf(x.Symbol.get_Parameter(BuiltInParameter.ALL_MODEL_TYPE_MARK)) ?? "",
-                    RatedWatts = ParameterHelper.GetDriverPower(x.Symbol),
-                    OperatingVolts = x.Volts,
-                    DeratingFactorRaw = ParameterHelper.GetDeratingFactor(x.Symbol),
-                })
-                .ToList();
+                    TypeId = s.UniqueId,
+                    Name = SymbolName(s),
+                    TypeMark = StringOf(s.get_Parameter(BuiltInParameter.ALL_MODEL_TYPE_MARK)) ?? "",
+                    RatedWatts = ParameterHelper.GetDriverPower(s),
+                    OperatingVolts = volts,
+                    DeratingFactorRaw = ParameterHelper.GetDeratingFactor(s),
+                });
+            }
+            return result;
         }
 
         private IEnumerable<FamilySymbol> DeviceSymbols() =>
@@ -149,13 +164,14 @@ namespace TurboSuite.Dmx.Services
             return WattsOf(ResolveIT(fi, DmxParameterNames.Power));
         }
 
-        // The bundler's "same product" key: a fixture's Type Mark. Two fixtures chain into one bundle
-        // only when this matches. A blank Type Mark can't identify a product, so fall back to a per-type
+        // The bundler's "same product" key: a fixture's Type Mark identity (TypeMarkText.Key — "A1" and "a1 "
+        // are one product). Two fixtures chain into one bundle only when this matches. Grouping-only, never
+        // displayed or persisted. A blank Type Mark can't identify a product, so fall back to a per-type
         // token (the symbol UniqueId) — unmarked fixtures of different types then never pool together.
         private static string BundleKey(FamilyInstance fi)
         {
             string mark = StringOf(fi.Symbol?.get_Parameter(BuiltInParameter.ALL_MODEL_TYPE_MARK));
-            return string.IsNullOrWhiteSpace(mark) ? "type:" + (fi.Symbol?.UniqueId ?? "") : mark;
+            return string.IsNullOrWhiteSpace(mark) ? "type:" + (fi.Symbol?.UniqueId ?? "") : TypeMarkText.Key(mark);
         }
 
         // Label row = the Catalog Number1 parameter (not the family name), then the type name.
@@ -208,9 +224,5 @@ namespace TurboSuite.Dmx.Services
 
         private static string StringOf(Parameter p) =>
             p != null && p.HasValue && p.StorageType == StorageType.String ? (p.AsString() ?? "") : "";
-
-        private static double ParseDouble(string s) =>
-            double.TryParse(s, System.Globalization.NumberStyles.Any,
-                System.Globalization.CultureInfo.InvariantCulture, out var d) ? d : 0.0;
     }
 }

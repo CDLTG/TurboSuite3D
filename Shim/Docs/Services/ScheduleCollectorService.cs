@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using Autodesk.Revit.DB;
 using TurboSuite.Docs.Models;
+using TurboSuite.Shared.Constants;
+using TurboSuite.Zones.Services;
 
 namespace TurboSuite.Docs.Services;
 
@@ -64,7 +66,8 @@ public static class ScheduleCollectorService
                 Finish = ConcatFinish(symbol),
                 Listings = ReadStringParam(symbol, "Listings and Ratings"),
                 Mounting = ReadStringParam(symbol, "Mounting"),
-                Dimming = ReadStringParam(symbol, "Dimming Protocol"),
+                // Standard spelling for a recognized protocol ("dmx" prints DMX); off-list prints as stored.
+                Dimming = CanonicalDimming(ReadStringParam(symbol, ParameterNames.DimmingProtocol)),
                 Watts = wattsVal,
                 Volts = (wattsVal == "" && lumensVal == "") ? "" : ReadParam(symbol, "Voltage"),
                 Lumens = lumensVal,
@@ -108,6 +111,9 @@ public static class ScheduleCollectorService
         if (param is not { HasValue: true }) return string.Empty;
         return param.AsString() ?? string.Empty;
     }
+
+    private static string CanonicalDimming(string raw) =>
+        DimmingModuleResolver.Canonical(raw) ?? raw;
 
     private static string ReadStringParam(FamilySymbol symbol, string name)
     {

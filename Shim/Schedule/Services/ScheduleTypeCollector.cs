@@ -51,8 +51,21 @@ public static class ScheduleTypeCollector
                     .Select(d => BuildField(d, group.Value, types))
                     .ToList();
 
-                pages.Add(new FixtureTypeSpec(group.Key, kind, fields, types));
+                // One page per Type Mark identity (TypeMarkText: trim + case-insensitive). The page shows the
+                // group's most common spelling; the writer's SymbolsByTypeMark lookup resolves any spelling.
+                var marks = group.Value.Select(RawTypeMark).ToList();
+                pages.Add(new FixtureTypeSpec(TypeMarkText.DisplaySpelling(marks), kind, fields, types,
+                                              TypeMarkText.Spellings(marks)));
             }
+        }
+
+        // Autocomplete pools for open-set fields (Manufacturer): every distinct non-blank value on any loaded
+        // Lighting Fixture or Lighting Device type — placed or not — case-insensitively distinct.
+        foreach (var def in FieldDef.Roster.Where(d => d.SuggestFromModel))
+        {
+            var pool = SuggestionPool(doc, def);
+            foreach (var field in pages.SelectMany(p => p.AllFields).Where(f => f.Def == def))
+                field.SetSuggestionPool(pool);
         }
 
         // Fixtures and drivers fully interleaved; Kind only breaks an exact Type-Mark tie.
@@ -69,7 +82,9 @@ public static class ScheduleTypeCollector
     /// membership the form reconciled.</summary>
     public static SortedDictionary<string, List<FamilySymbol>> SymbolsByTypeMark(Document doc, BuiltInCategory cat)
     {
-        var byMark = new SortedDictionary<string, List<FamilySymbol>>(StringComparer.OrdinalIgnoreCase);
+        // Keyed by Type Mark identity (TypeMarkText.Comparer: trim + case-insensitive), so "A1" / "a1 " are one
+        // group and a lookup by any of its spellings finds it.
+        var byMark = new SortedDictionary<string, List<FamilySymbol>>(TypeMarkText.Comparer);
 
         var symbols = new FilteredElementCollector(doc)
             .OfCategory(cat)
@@ -78,8 +93,7 @@ public static class ScheduleTypeCollector
 
         foreach (var symbol in symbols)
         {
-            var tm = symbol.get_Parameter(BuiltInParameter.ALL_MODEL_TYPE_MARK);
-            string typeMark = (tm is { HasValue: true }) ? tm.AsString() ?? "" : "";
+            string typeMark = RawTypeMark(symbol);
             if (string.IsNullOrWhiteSpace(typeMark)) continue;
 
             if (!byMark.TryGetValue(typeMark, out var lst))
@@ -158,6 +172,25 @@ public static class ScheduleTypeCollector
         StorageType.ElementId => "Element",
         _ => st.ToString()
     };
+
+    private static string RawTypeMark(FamilySymbol symbol)
+    {
+        var tm = symbol.get_Parameter(BuiltInParameter.ALL_MODEL_TYPE_MARK);
+        return (tm is { HasValue: true }) ? tm.AsString() ?? "" : "";
+    }
+
+    private static List<string> SuggestionPool(Document doc, FieldDef def) =>
+        Sources
+            .SelectMany(src => new FilteredElementCollector(doc)
+                .OfCategory(src.Cat)
+                .OfClass(typeof(FamilySymbol))
+                .Cast<FamilySymbol>())
+            .Select(s => Resolve(s, def))
+            .Where(p => p != null && p.StorageType == StorageType.String)
+            .Select(p => (p.AsString() ?? "").Trim())
+            .Where(v => v.Length > 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
 
     /// <summary>Resolve a field's <see cref="Parameter"/> on a symbol; null means absent (→ n/a).</summary>
     public static Parameter Resolve(FamilySymbol symbol, FieldDef def) =>

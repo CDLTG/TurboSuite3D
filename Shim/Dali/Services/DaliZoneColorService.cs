@@ -66,8 +66,7 @@ namespace TurboSuite.Dali.Services
                 // Only color DALI fixtures — Control Zone is shared with DMX, so an unscoped value match would
                 // cross-color a DMX loop sharing a zone name. Scope on Dimming Protocol, the DALI membership rule.
                 if (!(fi is FamilyInstance inst)) continue;
-                if (!ParameterHelper.GetDimmingProtocol(inst).Trim()
-                        .Equals("DALI", StringComparison.OrdinalIgnoreCase)) continue;
+                if (!ParameterHelper.IsDali(inst)) continue;
 
                 string zone = fi.LookupParameter(ParameterNames.ControlZone)?.AsString()?.Trim();
                 if (!string.IsNullOrEmpty(zone) && zoneColors.TryGetValue(zone, out var col))
@@ -202,9 +201,7 @@ namespace TurboSuite.Dali.Services
             return result;
         }
 
-        private static bool IsDali(FamilyInstance fi)
-            => ParameterHelper.GetDimmingProtocol(fi).Trim()
-                .Equals("DALI", StringComparison.OrdinalIgnoreCase);
+        private static bool IsDali(FamilyInstance fi) => ParameterHelper.IsDali(fi);
 
         private static OverrideGraphicSettings MakeOverride(DaliColor c, ElementId solidFill)
         {

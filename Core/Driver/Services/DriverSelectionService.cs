@@ -4,6 +4,8 @@ using System.Collections.Generic;
 using System.Linq;
 using TurboSuite.Abstractions;
 using TurboSuite.Driver.Models;
+using TurboSuite.Shared.Helpers;
+using TurboSuite.Zones.Services;
 
 namespace TurboSuite.Driver.Services
 {
@@ -33,23 +35,36 @@ namespace TurboSuite.Driver.Services
             if (fixturesWithPower.Count == 0)
                 return null;
 
+            // Manufacturer (soft preference) matches on ManufacturerText's key, so "Pure Edge" meets
+            // "Pure Edge Lighting, Inc.". Blank keys to "" and is skipped.
             var fixtureManufacturers = new HashSet<string>(
                 fixturesWithPower
-                    .Where(f => !string.IsNullOrWhiteSpace(f.Manufacturer))
-                    .Select(f => f.Manufacturer),
-                StringComparer.OrdinalIgnoreCase);
+                    .Select(f => ManufacturerText.MatchKey(f.Manufacturer))
+                    .Where(k => k.Length > 0),
+                StringComparer.Ordinal);
 
+            // Dimming Protocol matches on its canonical spelling (DimmingModuleResolver.Canonical), so
+            // "0-10 V" meets "0-10V". An off-list value canonicalizes to null and never matches a real
+            // driver; it's kept aside only to name it in the no-match hint.
             var fixtureDimmingProtocols = new HashSet<string>(
                 fixturesWithPower
-                    .Where(f => !string.IsNullOrWhiteSpace(f.DimmingProtocol))
-                    .Select(f => f.DimmingProtocol),
-                StringComparer.OrdinalIgnoreCase);
+                    .Select(f => DimmingModuleResolver.Canonical(f.DimmingProtocol))
+                    .Where(p => p != null),
+                StringComparer.Ordinal);
+            var offListDimming = fixturesWithPower
+                .Where(f => !string.IsNullOrWhiteSpace(f.DimmingProtocol)
+                            && DimmingModuleResolver.Canonical(f.DimmingProtocol) == null)
+                .Select(f => f.DimmingProtocol.Trim())
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
 
+            // Voltage is free Text ("24 V", "24V", "24VDC", …): matched on VoltageText's key, never the raw
+            // string, so spelling variants of one voltage meet. Undeclared (blank/0) keys to "" and is skipped.
             var fixtureVoltages = new HashSet<string>(
                 fixturesWithPower
-                    .Where(f => !string.IsNullOrWhiteSpace(f.Voltage))
-                    .Select(f => f.Voltage),
-                StringComparer.OrdinalIgnoreCase);
+                    .Select(f => VoltageText.MatchKey(f.Voltage))
+                    .Where(k => k.Length > 0),
+                VoltageText.KeyComparer);
 
             var validCandidates = driverCandidates?.Where(c => c.IsValidDriver).ToList()
                 ?? new List<DriverCandidateInfo>();
@@ -104,12 +119,21 @@ namespace TurboSuite.Driver.Services
 
             if (bestEval == null)
             {
-                if (linkedFamilyName == null)
-                    return NoMatchRecommendation();
+                // An off-list Dimming Protocol is a declared-but-unrecognized value, not a missing one —
+                // say so rather than "doesn't declare".
+                string offListHint = offListDimming.Count > 0 && fixtureDimmingProtocols.Count == 0
+                    ? " " + string.Join(" ", offListDimming.Select(v => $"Dimming Protocol '{v}' is not a recognized value."))
+                    : null;
 
-                string hint = fixtureVoltages.Count == 0 || fixtureDimmingProtocols.Count == 0
-                    ? " The fixtures don't declare both Voltage and Dimming Protocol yet."
-                    : string.Empty;
+                if (linkedFamilyName == null)
+                    return offListHint == null
+                        ? NoMatchRecommendation()
+                        : NoMatchRecommendation("No matching driver —" + offListHint);
+
+                string hint = offListHint
+                    ?? (fixtureVoltages.Count == 0 || fixtureDimmingProtocols.Count == 0
+                        ? " The fixtures don't declare both Voltage and Dimming Protocol yet."
+                        : string.Empty);
                 var noFit = NoMatchRecommendation(
                     $"Linked family {linkedFamilyName} has no type that can serve this circuit.{hint}");
                 noFit.LinkedFamilyName = linkedFamilyName;
@@ -229,14 +253,16 @@ namespace TurboSuite.Driver.Services
 
                 // A blank field on a real driver is NOT a wildcard — it must declare and
                 // match the circuit's value.
-                if (string.IsNullOrWhiteSpace(candidate.Voltage)
-                    || !fixtureVoltages.Contains(candidate.Voltage))
+                string candidateVoltage = VoltageText.MatchKey(candidate.Voltage);
+                if (candidateVoltage.Length == 0
+                    || !fixtureVoltages.Contains(candidateVoltage))
                 {
                     return null;
                 }
 
-                if (string.IsNullOrWhiteSpace(candidate.DimmingProtocol)
-                    || !fixtureDimmingProtocols.Contains(candidate.DimmingProtocol))
+                string candidateDimming = DimmingModuleResolver.Canonical(candidate.DimmingProtocol);
+                if (candidateDimming == null
+                    || !fixtureDimmingProtocols.Contains(candidateDimming))
                 {
                     return null;
                 }
@@ -276,8 +302,9 @@ namespace TurboSuite.Driver.Services
 
             int totalSubsProvided = driversNeeded * candidate.SubDriverCount;
 
-            bool manufacturerMatch = !string.IsNullOrWhiteSpace(candidate.Manufacturer)
-                && fixtureManufacturers.Contains(candidate.Manufacturer);
+            string candidateMfr = ManufacturerText.MatchKey(candidate.Manufacturer);
+            bool manufacturerMatch = candidateMfr.Length > 0
+                && fixtureManufacturers.Contains(candidateMfr);
 
             return new CandidateEvaluation
             {

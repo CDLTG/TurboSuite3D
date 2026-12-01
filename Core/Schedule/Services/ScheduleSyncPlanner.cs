@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using TurboSuite.Docs.Services;      // Catalog #/Qty validators (warn-still-write)
 using TurboSuite.Schedule.Models;
+using TurboSuite.Shared.Helpers;
 
 namespace TurboSuite.Schedule.Services;
 
@@ -33,10 +34,11 @@ public static class ScheduleSyncPlanner
         {
             var kind = sheet.Kind;
 
-            // Model pages of this Kind, keyed by trimmed Type Mark (collector already made these unique).
+            // Model pages of this Kind, keyed by Type Mark identity (TypeMarkText: trim + case-insensitive;
+            // the collector already made these unique under the same comparer).
             var modelByMark = currentModel
                 .Where(p => p.Kind == kind)
-                .ToDictionary(p => p.TypeMark.Trim(), p => p, StringComparer.OrdinalIgnoreCase);
+                .ToDictionary(p => p.TypeMark, p => p, TypeMarkText.Comparer);
 
             // Header Label → roster field applicable to this Kind. Labels are unique across the roster.
             var labelToDef = FieldDef.Roster
@@ -46,7 +48,7 @@ public static class ScheduleSyncPlanner
             // Duplicate Type Mark within a sheet is a blocking, resolve-by-hand error.
             foreach (var dup in sheet.Rows
                          .Where(r => !string.IsNullOrWhiteSpace(r.TypeMark))
-                         .GroupBy(r => r.TypeMark.Trim(), StringComparer.OrdinalIgnoreCase)
+                         .GroupBy(r => r.TypeMark.Trim(), TypeMarkText.Comparer)
                          .Where(g => g.Count() > 1))
             {
                 report.Blocking = true;

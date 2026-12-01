@@ -67,8 +67,7 @@ namespace TurboSuite.Shared.Services
                     Add(panelNamesByRoom, room, panel);
 
                 // (2) DALI signal — a DALI fixture's Control Zone value.
-                string protocol = ParameterHelper.GetDimmingProtocol(fi);
-                if (string.Equals(protocol, "DALI", StringComparison.OrdinalIgnoreCase))
+                if (ParameterHelper.IsDali(fi))
                 {
                     string zone = fi.LookupParameter(ParameterNames.ControlZone)?.AsString();
                     if (!string.IsNullOrWhiteSpace(zone))

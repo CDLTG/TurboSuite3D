@@ -120,5 +120,22 @@ namespace TurboSuite.Tests.Dmx
             var items = Enumerable.Range(1, 204).Select(i => Sheet(i)).ToList();
             Assert.Equal(DmxBundler.Bundle(items).Count, DmxBundler.CountBundles(items));
         }
+
+        [Fact]
+        public void TypeMarkSpellingVariants_ChainIntoOneBundle()
+        {
+            // The reader's BundleKey is TypeMarkText.Key, so "A1" and "a1 " are one product.
+            var items = new[]
+            {
+                Sheet(1, mark: TurboSuite.Shared.Helpers.TypeMarkText.Key("A1")),
+                Sheet(2, mark: TurboSuite.Shared.Helpers.TypeMarkText.Key("a1 ")),
+                Sheet(3, mark: TurboSuite.Shared.Helpers.TypeMarkText.Key(" A1")),
+            };
+
+            var bundles = DmxBundler.Bundle(items);
+
+            var bundle = Assert.Single(bundles);
+            Assert.Equal(3.0, bundle.LengthFt, 6);
+        }
     }
 }

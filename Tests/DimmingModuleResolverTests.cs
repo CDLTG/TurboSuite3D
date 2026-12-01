@@ -228,5 +228,59 @@ namespace TurboSuite.Tests.Zones
             Assert.Equal("MLV", r.ProtocolDisplay);
             Assert.Equal("ELV", r.ModuleType);
         }
+
+        // ── Canonical: the one owner of how a raw Dimming Protocol value reads ──────────────────────
+
+        [Theory]
+        [InlineData("0-10V", "0-10V")]
+        [InlineData("0-10 V", "0-10V")]
+        [InlineData("0 - 10V", "0-10V")]
+        [InlineData(" relay ", "RELAY")]
+        [InlineData("dmx", "DMX")]
+        [InlineData("D A L I", "DALI")]
+        [InlineData("Wi Fi", "WIFI")]
+        [InlineData("mlv", "MLV")]
+        public void Canonical_IsCaseAndWhitespaceBlind(string raw, string expected)
+            => Assert.Equal(expected, DimmingModuleResolver.Canonical(raw));
+
+        [Theory]
+        [InlineData("010V")]         // hyphens are literal
+        [InlineData("0–10V")]        // en dash is not a hyphen
+        [InlineData("GIBBERISH")]
+        [InlineData("")]
+        [InlineData("   ")]
+        [InlineData(null)]
+        public void Canonical_OffListOrBlank_IsNull(string? raw)
+            => Assert.Null(DimmingModuleResolver.Canonical(raw));
+
+        [Fact]
+        public void Is_MatchesOnCanonicalSpelling()
+        {
+            Assert.True(DimmingModuleResolver.Is(" dmx ", "DMX"));
+            Assert.False(DimmingModuleResolver.Is("DMX512", "DMX"));
+            Assert.False(DimmingModuleResolver.Is("", "DMX"));
+        }
+
+        [Fact]
+        public void Resolve_SpellingVariantsAreOneProtocol_ShownStandard()
+        {
+            var r = DimmingModuleResolver.Resolve(new[] { "0-10 V", "0-10V", "0 - 10v" });
+
+            Assert.Equal("0-10V", r.ProtocolDisplay);
+            Assert.Equal("0-10V", r.ModuleType);
+            Assert.Equal(DimmingResolveOutcome.Allocatable, r.Outcome);
+        }
+
+        [Fact]
+        public void Resolve_VariantOfSubsystemProtocol_IsHandledBySubsystem()
+        {
+            var r = DimmingModuleResolver.Resolve(new[] { "d m x" });
+            Assert.Equal(DimmingResolveOutcome.HandledBySubsystem, r.Outcome);
+            Assert.Equal("DMX", r.Subsystem);
+        }
+
+        [Fact]
+        public void Resolve_OffListValue_ShownAsAuthored()
+            => Assert.Equal("010V", DimmingModuleResolver.Resolve(new[] { " 010V " }).ProtocolDisplay);
     }
 }

@@ -9,6 +9,7 @@ using PdfSharp.Pdf;
 using TurboSuite.Docs.Models;
 using TurboSuite.Docs.Services;
 using TurboSuite.Shared.ViewModels;
+using TurboSuite.Shared.Helpers;
 
 namespace TurboSuite.Docs.ViewModels;
 
@@ -158,8 +159,10 @@ public class PowerSuppliesViewModel : ViewModelBase
 
         if (settings.RPSSelectedTypeMarks.Count > 0)
         {
+            // Match saved marks by Type Mark identity (trim + case-insensitive).
+            var selected = new HashSet<string>(settings.RPSSelectedTypeMarks, TypeMarkText.Comparer);
             foreach (var item in Items)
-                item.IsSelected = settings.RPSSelectedTypeMarks.Contains(item.TypeMark);
+                item.IsSelected = selected.Contains(item.TypeMark);
         }
 
         var notes = settings.RPSSpecificationNotes;

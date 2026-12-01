@@ -277,6 +277,8 @@ dependency. The **Draw One-Line button** shows on Lutron jobs only (`PanelTab.Sh
 
 Module type is resolved from the fixtures' **Dimming Protocol**, not the connector-level `Load Classification Abbreviation` this used to read. That value lived on a connector inside each family, printed on nothing, and was easy to leave unset — and a blank silently dropped the circuit out of allocation. Dimming Protocol carries the same information, prints on the fixture schedule (so it gets proofread), and already drives TurboDriver.
 
+Every read goes through `DimmingModuleResolver.Canonical` — the one owner of the field: **case-insensitive and blind to all whitespace, literal on hyphens** (`0 - 10 V` and ` relay ` are `0-10V` and `RELAY`; `010V` is off-list). A circuit carrying two spellings of one protocol resolves as that one protocol, and the display (Loads PDF, slot tooltips) shows the standard spelling; an off-list value is shown as authored so the Unassigned flag names what's on the fixture. The DMX/DALI membership tests across the suite (`ParameterHelper.IsDmx` / `IsDali`) use the same rule.
+
 Protocols fall into three categories:
 
 | Protocol | Behavior |

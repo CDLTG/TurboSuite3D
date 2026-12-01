@@ -20,9 +20,10 @@ public class CatalogRow
 public class FixtureTypeSpec : ViewModelBase
 {
     public FixtureTypeSpec(string typeMark, PageKind kind, IReadOnlyList<SpecField> fields,
-        IReadOnlyList<SpecTypeRef> types = null)
+        IReadOnlyList<SpecTypeRef> types = null, IReadOnlyList<string> spellings = null)
     {
         TypeMark = typeMark;
+        Spellings = spellings ?? new List<string>();
         Kind = kind;
         AllFields = fields;
         Types = types ?? new List<SpecTypeRef>();
@@ -54,6 +55,23 @@ public class FixtureTypeSpec : ViewModelBase
 
     public string TypeMark { get; }
     public PageKind Kind { get; }
+
+    /// <summary>The distinct raw Type Mark spellings across this page's types (<see cref="Shared.Helpers.TypeMarkText.Spellings"/>).
+    /// They are one type everywhere in TurboSuite (trim + case-insensitive), but more than one spelling is
+    /// flagged so the designer fixes it in Revit Type Properties — nothing is written from here.</summary>
+    public IReadOnlyList<string> Spellings { get; }
+
+    /// <summary>True when the page's types carry more than one spelling — drives the amber picker dot and the
+    /// top-bar note.</summary>
+    public bool HasMixedSpellings => Spellings.Count > 1;
+
+    /// <summary>Top-bar note, e.g. "(!) 2 spellings"; empty when the spelling is uniform.</summary>
+    public string SpellingsNote => HasMixedSpellings ? $"(!) {Spellings.Count} spellings" : "";
+
+    /// <summary>Hover for the dot/note: only the spellings, quoted one per line (no type names).</summary>
+    public string SpellingsToolTip => HasMixedSpellings
+        ? string.Join("\n", Spellings.Select(s => $"'{s}'"))
+        : null;
 
     /// <summary>Read-only reference: every Revit type carrying this Type Mark — placed or not — that a Save
     /// writes to. Display-only (header + hover), never written back.</summary>

@@ -118,5 +118,112 @@ namespace TurboSuite.Tests.Driver
             Assert.Equal("250W", rec.DriverType);
             Assert.Equal(1, rec.DriverCount);
         }
+
+        // ── Voltage is matched on VoltageText's key, not the raw string (TurboDMX-1 sibling) ─────────
+
+        private static List<FixtureData> WithVoltage(List<FixtureData> fixtures, string voltage)
+        {
+            foreach (var f in fixtures) f.Voltage = voltage;
+            return fixtures;
+        }
+
+        private static List<DriverCandidateInfo> WithVoltage(List<DriverCandidateInfo> drivers, string voltage)
+        {
+            foreach (var d in drivers) d.Voltage = voltage;
+            return drivers;
+        }
+
+        [Theory]
+        [InlineData("24 V", "24V")]
+        [InlineData("24VDC", "24")]
+        [InlineData("24 volts", "24 V")]
+        public void VoltageSpellingVariants_StillMatchARealDriver(string fixtureV, string driverV)
+        {
+            var rec = new DriverSelectionService().GetRecommendation(
+                WithVoltage(Downlights(4, 7.5), fixtureV), WithVoltage(TransformerLadder(), driverV));
+
+            Assert.True(rec.HasMatch);
+            Assert.Equal("100W", rec.DriverType);
+        }
+
+        [Fact]
+        public void VoltageRange_DoesNotMatchSingleVoltageDriver()
+        {
+            var rec = new DriverSelectionService().GetRecommendation(
+                WithVoltage(Downlights(4, 7.5), "12/24 V"), WithVoltage(TransformerLadder(), "24 V"));
+
+            Assert.False(rec.HasMatch);
+        }
+
+        // ── Dimming Protocol is matched on DimmingModuleResolver.Canonical ───────────────────────────
+
+        private static List<FixtureData> WithDimming(List<FixtureData> fixtures, string dimming)
+        {
+            foreach (var f in fixtures) f.DimmingProtocol = dimming;
+            return fixtures;
+        }
+
+        private static List<DriverCandidateInfo> WithDimming(List<DriverCandidateInfo> drivers, string dimming)
+        {
+            foreach (var d in drivers) d.DimmingProtocol = dimming;
+            return drivers;
+        }
+
+        [Fact]
+        public void DimmingSpellingVariant_StillMatchesARealDriver()
+        {
+            var rec = new DriverSelectionService().GetRecommendation(
+                WithDimming(Downlights(4, 7.5), "0 - 10 V"), WithDimming(TransformerLadder(), "0-10v"));
+
+            Assert.True(rec.HasMatch);
+            Assert.Equal("100W", rec.DriverType);
+        }
+
+        [Fact]
+        public void OffListDimming_NeverMatches_AndSaysWhy()
+        {
+            var rec = new DriverSelectionService().GetRecommendation(
+                WithDimming(Downlights(4, 7.5), "010V"), WithDimming(TransformerLadder(), "010V"));
+
+            Assert.False(rec.HasMatch);
+            Assert.Contains("Dimming Protocol '010V' is not a recognized value.", rec.WarningMessage);
+            Assert.DoesNotContain("don't declare", rec.WarningMessage);
+        }
+
+        // ── Manufacturer preference is matched on ManufacturerText.MatchKey ─────────────────────────
+
+        private static DriverCandidateInfo SingleUnit(long id, string family, string mfr) => new DriverCandidateInfo
+        {
+            SymbolRef = new ElementRef(id),
+            FamilyRef = new ElementRef(id + 1000),
+            FamilyTypeName = "100W",
+            FamilyName = family,
+            CatalogNumber = family + "-100",
+            Manufacturer = mfr,
+            TotalPower = 100,
+            SubDriverPower = 100,
+            SubDriverCount = 1,
+            IsValidDriver = true,
+            DimmingProtocol = Protocol,
+            Voltage = Volts,
+            DerateFactor = 1.0,
+            IsTbd = false
+        };
+
+        [Fact]
+        public void ManufacturerSpellingVariant_StillWinsThePreference()
+        {
+            // Fixtures say "ACME"; the otherwise-identical other-maker family comes first in the list.
+            var drivers = new List<DriverCandidateInfo>
+            {
+                SingleUnit(1, "OTHER", "Other Co"),
+                SingleUnit(2, "ACMEXF", "Acme Lighting, Inc."),
+            };
+
+            var rec = new DriverSelectionService().GetRecommendation(Downlights(4, 7.5), drivers);
+
+            Assert.True(rec.HasMatch);
+            Assert.Equal("ACMEXF", rec.RecommendedCandidate.FamilyName);
+        }
     }
 }

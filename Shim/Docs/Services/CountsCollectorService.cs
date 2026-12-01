@@ -4,6 +4,7 @@ using System.Linq;
 using Autodesk.Revit.DB;
 using TurboSuite.Docs.Models;
 using TurboSuite.Shared.Constants;
+using TurboSuite.Shared.Helpers;
 
 namespace TurboSuite.Docs.Services;
 
@@ -19,7 +20,10 @@ public static class CountsCollectorService
     public static List<CountsFixtureModel> Collect(Document doc)
     {
         // Key: Type Mark → aggregated data
-        var byTypeMark = new Dictionary<string, CountsFixtureModel>(StringComparer.OrdinalIgnoreCase);
+        // Keyed by Type Mark identity (TypeMarkText: "A1" / "a1 " are one type). Every raw spelling is kept so
+        // the row can show the group's most common one at the end.
+        var byTypeMark = new Dictionary<string, CountsFixtureModel>(TypeMarkText.Comparer);
+        var spellingsByModel = new Dictionary<CountsFixtureModel, List<string>>();
         var seenSymbols = new HashSet<ElementId>();
 
         foreach (var category in Categories)
@@ -40,9 +44,11 @@ public static class CountsCollectorService
 
                 if (!byTypeMark.TryGetValue(typeMark, out var model))
                 {
-                    model = new CountsFixtureModel { TypeMark = typeMark };
+                    model = new CountsFixtureModel { TypeMark = typeMark.Trim() };
                     byTypeMark[typeMark] = model;
+                    spellingsByModel[model] = new List<string>();
                 }
+                spellingsByModel[model].Add(typeMark);
 
                 // Count every instance
                 model.Count++;
@@ -88,6 +94,9 @@ public static class CountsCollectorService
                 }
             }
         }
+
+        foreach (var kv in spellingsByModel)
+            kv.Key.TypeMark = TypeMarkText.DisplaySpelling(kv.Value);
 
         var result = byTypeMark.Values.ToList();
         result.Sort((a, b) => string.Compare(a.TypeMark, b.TypeMark, StringComparison.OrdinalIgnoreCase));

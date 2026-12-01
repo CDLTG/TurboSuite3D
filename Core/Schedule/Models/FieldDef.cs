@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using TurboSuite.Dmx;
 using TurboSuite.Shared.Constants;
+using TurboSuite.Zones.Services;
 
 namespace TurboSuite.Schedule.Models;
 
@@ -54,8 +55,24 @@ public class FieldDef
     /// <summary>True for URL-valued fields — the form shows a click-to-open glyph that launches the browser.</summary>
     public bool IsUrl { get; }
 
+    /// <summary>The closed authoring vocabulary for a matched-text field, or null for free entry. When set,
+    /// the form renders a pick-only drop-down and the workbook a list validation. The field's owner holds
+    /// the list (Dimming Protocol → <see cref="DimmingModuleResolver.AcceptedProtocols"/>).</summary>
+    public IReadOnlyList<string> Choices { get; }
+
+    /// <summary>For a <see cref="Choices"/> field: the owner's raw → accepted-spelling reader (null for
+    /// off-list), so a stored variant ("dmx") shows as its standard entry without being rewritten.</summary>
+    public Func<string, string> Canonicalize { get; }
+
+    /// <summary>An open-set matched-text field (Manufacturer): free entry, with autocomplete from the values
+    /// already on Lighting Fixture + Lighting Device types in the project, so a designer reuses an existing
+    /// spelling instead of inventing a near-duplicate.</summary>
+    public bool SuggestFromModel { get; }
+
     public FieldDef(string label, SpecSection section, string paramKey, SpecKinds kinds,
-        bool isBuiltIn = false, FieldRole role = FieldRole.Normal, int slot = 0, bool isUrl = false)
+        bool isBuiltIn = false, FieldRole role = FieldRole.Normal, int slot = 0, bool isUrl = false,
+        IReadOnlyList<string> choices = null, Func<string, string> canonicalize = null,
+        bool suggestFromModel = false)
     {
         Label = label;
         Section = section;
@@ -65,6 +82,9 @@ public class FieldDef
         Role = role;
         Slot = slot;
         IsUrl = isUrl;
+        Choices = choices;
+        Canonicalize = canonicalize;
+        SuggestFromModel = suggestFromModel;
     }
 
     public bool AppliesTo(PageKind kind)
@@ -87,7 +107,8 @@ public class FieldDef
         // ── Identity (both kinds, identical) ──
         list.Add(new FieldDef("Classification", SpecSection.Identity, ParameterNames.Classification, SpecKinds.Both));
         list.Add(new FieldDef("Model", SpecSection.Identity, "ALL_MODEL_MODEL", SpecKinds.Both, isBuiltIn: true));
-        list.Add(new FieldDef("Manufacturer", SpecSection.Identity, "ALL_MODEL_MANUFACTURER", SpecKinds.Both, isBuiltIn: true));
+        list.Add(new FieldDef("Manufacturer", SpecSection.Identity, "ALL_MODEL_MANUFACTURER", SpecKinds.Both, isBuiltIn: true,
+            suggestFromModel: true));
         list.Add(new FieldDef("Description 1", SpecSection.Identity, "ALL_MODEL_DESCRIPTION", SpecKinds.Both, isBuiltIn: true));
         list.Add(new FieldDef("Description 2", SpecSection.Identity, ParameterNames.Description2, SpecKinds.Both));
         list.Add(new FieldDef("URL", SpecSection.Identity, "ALL_MODEL_URL", SpecKinds.Both, isBuiltIn: true, isUrl: true));
@@ -102,7 +123,8 @@ public class FieldDef
         list.Add(new FieldDef("Power", SpecSection.Electrical, ParameterNames.Power, SpecKinds.Both));
         list.Add(new FieldDef("Power/Length", SpecSection.Electrical, ParameterNames.PowerPerLength, SpecKinds.Fixture));
         list.Add(new FieldDef("Voltage", SpecSection.Electrical, ParameterNames.Voltage, SpecKinds.Both));
-        list.Add(new FieldDef("Dimming Protocol", SpecSection.Electrical, ParameterNames.DimmingProtocol, SpecKinds.Both));
+        list.Add(new FieldDef("Dimming Protocol", SpecSection.Electrical, ParameterNames.DimmingProtocol, SpecKinds.Both,
+            choices: DimmingModuleResolver.AcceptedProtocols, canonicalize: DimmingModuleResolver.Canonical));
         list.Add(new FieldDef("Dimming Range", SpecSection.Electrical, ParameterNames.DimmingRange, SpecKinds.Both));
         list.Add(new FieldDef("Remote Power Supply", SpecSection.Electrical, ParameterNames.RemotePowerSupply, SpecKinds.Fixture));
         list.Add(new FieldDef("Sub-Driver Power", SpecSection.Electrical, ParameterNames.SubDriverPower, SpecKinds.Driver));

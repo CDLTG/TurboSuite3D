@@ -6,6 +6,8 @@ using Autodesk.Revit.DB.Electrical;
 using TurboSuite.Docs.Models;
 using TurboSuite.Driver.Services;
 using TurboSuite.Shared.Helpers;
+using TurboSuite.Shared.Constants;
+using TurboSuite.Zones.Services;
 
 namespace TurboSuite.Docs.Services;
 
@@ -28,13 +30,14 @@ public static class RPSCollectorService
             if (reco is not { HasMatch: true } || reco.SubDriverAssignments.Count == 0)
                 continue;
 
-            // Group fixtures exactly as the TurboRPS detail pane does (type + comments + length).
+            // Group fixtures exactly as the TurboRPS detail pane does (type + comments + length). Type Mark
+            // groups by identity (TypeMarkText.Key); the row shows the group's most common spelling.
             var fixtures = c.Fixtures
-                .GroupBy(f => new { f.TypeMark, f.Comments, LinearLength = Math.Round(f.LinearLength, 4) })
+                .GroupBy(f => new { Mark = TypeMarkText.Key(f.TypeMark), f.Comments, LinearLength = Math.Round(f.LinearLength, 4) })
                 .Select(g => new BreakdownFixture
                 {
                     Quantity = g.Count(),
-                    TypeMark = g.Key.TypeMark ?? string.Empty,
+                    TypeMark = TypeMarkText.DisplaySpelling(g.Select(f => f.TypeMark)),
                     Comments = g.Key.Comments ?? string.Empty,
                     LinearLength = g.Key.LinearLength
                 })
@@ -131,7 +134,8 @@ public static class RPSCollectorService
                     Power = FormatWatts(power),
                     SubDriverPower = FormatWatts(subPower),
                     MaxFixtures = maxFixtures > 0 ? maxFixtures.ToString() : string.Empty,
-                    Dimming = ReadStringParam(symbol, "Dimming Protocol"),
+                    // Standard spelling for a recognized protocol ("dmx" prints DMX); off-list prints as stored.
+                    Dimming = CanonicalDimming(ReadStringParam(symbol, ParameterNames.DimmingProtocol)),
                     Voltage = ReadParam(symbol, "Voltage"),
                     ScheduleNotes = notes.ToArray()
                 });
@@ -190,6 +194,9 @@ public static class RPSCollectorService
         if (param is not { HasValue: true }) return string.Empty;
         return param.AsString() ?? string.Empty;
     }
+
+    private static string CanonicalDimming(string raw) =>
+        DimmingModuleResolver.Canonical(raw) ?? raw;
 
     private static string ReadStringParam(FamilySymbol symbol, string name)
     {

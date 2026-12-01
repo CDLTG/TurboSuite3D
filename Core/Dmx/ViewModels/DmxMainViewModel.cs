@@ -259,10 +259,24 @@ namespace TurboSuite.Dmx.ViewModels
         /// membership routes on Dimming Protocol. Shown in the summary so the designer can find and fix them.</summary>
         public int ZeroChannelFixtures { get => _zeroChannelFixtures; private set => SetProperty(ref _zeroChannelFixtures, value); }
 
+        private IReadOnlyList<DmxUnreadableVoltage> _unreadableVoltageDrivers = new List<DmxUnreadableVoltage>();
+        /// <summary>Device types left out of the driver pool because their declared Voltage isn't a single
+        /// voltage (<c>12/24 V</c>, <c>UNV</c>). Counted in the summary, named in its tooltip.</summary>
+        public int UnreadableVoltageDrivers => _unreadableVoltageDrivers.Count;
+
         public string SummaryText =>
             $"{FixtureCount} DMX fixtures · {ZoneCount} zones" +
             (UnassignedFixtures > 0 ? $" · {UnassignedFixtures} unassigned" : "") +
-            (ZeroChannelFixtures > 0 ? $" · {ZeroChannelFixtures} zero-channel" : "");
+            (ZeroChannelFixtures > 0 ? $" · {ZeroChannelFixtures} zero-channel" : "") +
+            (UnreadableVoltageDrivers > 0
+                ? $" · {UnreadableVoltageDrivers} driver type(s) skipped: Voltage not a single number"
+                : "");
+
+        /// <summary>Names the skipped driver types (null when none, so no empty tooltip shows).</summary>
+        public string? SummaryToolTip => UnreadableVoltageDrivers == 0
+            ? null
+            : "Driver types skipped — Voltage must be a single number (e.g. 24 V):\n" +
+              string.Join("\n", _unreadableVoltageDrivers.Select(u => $"{u.Name}  ('{u.RawVoltage}')"));
 
         // ── The bill (right zone) ────────────────────────────────────────────────────────────────────
         private DmxBillViewModel _bill;
@@ -848,6 +862,7 @@ namespace TurboSuite.Dmx.ViewModels
             ZoneNames = zoneResult.ZoneNames;
             UnassignedFixtures = zoneResult.UnassignedFixtures;
             ZeroChannelFixtures = zoneResult.ZeroChannelFixtures;
+            _unreadableVoltageDrivers = snapshot.UnreadableVoltageDrivers ?? new List<DmxUnreadableVoltage>();
 
             // Preserve the designer's ticks across a refresh (by TypeId). On FIRST load, seed from the saved
             // curation if any; a never-curated job starts with NOTHING ticked (?? false) so the designer must
@@ -873,7 +888,9 @@ namespace TurboSuite.Dmx.ViewModels
 
             OnPropertyChanged(nameof(FixtureCount));
             OnPropertyChanged(nameof(ZoneCount));
+            OnPropertyChanged(nameof(UnreadableVoltageDrivers));
             OnPropertyChanged(nameof(SummaryText));
+            OnPropertyChanged(nameof(SummaryToolTip));
         }
 
         /// <summary>Rebuild the loop tree + pool against the (possibly changed) zone set. On FIRST load the loop
