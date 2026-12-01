@@ -37,7 +37,9 @@ internal static class SelectionBoundsService
         bool any = false;
         double minX = double.MaxValue, minY = double.MaxValue;
         double maxX = double.MinValue, maxY = double.MinValue;
-        double z = view.GenLevel?.Elevation ?? 0.0;
+        // ProjectElevation: the internal-origin frame every bounding box uses. Level.Elevation follows the level
+        // type's elevation base, so on an acquired project (Survey Point base) it reads ~1360' above the geometry.
+        double z = view.GenLevel?.ProjectElevation ?? 0.0;
 
         foreach (var element in elementList)
         {

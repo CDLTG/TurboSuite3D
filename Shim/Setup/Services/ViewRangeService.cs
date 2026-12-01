@@ -39,7 +39,9 @@ internal static class ViewRangeService
         if (src == null || archViewLevel == null)
             return false;
 
-        double archViewElev = archViewLevel.Elevation;
+        // ProjectElevation throughout: only differences are used, and the internal frame keeps them right even
+        // when the architect's level types use different elevation bases.
+        double archViewElev = archViewLevel.ProjectElevation;
         PlanViewRange dst = hostView.GetViewRange();
 
         foreach (var plane in Planes)
@@ -63,7 +65,7 @@ internal static class ViewRangeService
             else if (refId == PlanViewRange.LevelBelow)
                 anchorElev = NeighborElevation(linkDoc, archViewElev, above: false) ?? archViewElev;
             else
-                anchorElev = (linkDoc.GetElement(refId) as Level)?.Elevation ?? archViewElev;
+                anchorElev = (linkDoc.GetElement(refId) as Level)?.ProjectElevation ?? archViewElev;
 
             // Re-express the plane as "host Associated Level + offset" preserving its true height.
             // (Level differences cancel the link placement transform, so this is Z-offset safe.)
@@ -80,7 +82,7 @@ internal static class ViewRangeService
     {
         var levels = new FilteredElementCollector(linkDoc).OfClass(typeof(Level)).Cast<Level>();
         return above
-            ? levels.Where(l => l.Elevation > elev + Tol).OrderBy(l => l.Elevation).FirstOrDefault()?.Elevation
-            : levels.Where(l => l.Elevation < elev - Tol).OrderByDescending(l => l.Elevation).FirstOrDefault()?.Elevation;
+            ? levels.Where(l => l.ProjectElevation > elev + Tol).OrderBy(l => l.ProjectElevation).FirstOrDefault()?.ProjectElevation
+            : levels.Where(l => l.ProjectElevation < elev - Tol).OrderByDescending(l => l.ProjectElevation).FirstOrDefault()?.ProjectElevation;
     }
 }

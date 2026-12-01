@@ -5,12 +5,15 @@ using System.Collections.ObjectModel;
 using System.Linq;
 using System.Windows.Input;
 using Autodesk.Revit.DB;
+using TurboSuite.Setup.Services;
 using TurboSuite.Shared.ViewModels;
 
 namespace TurboSuite.Setup.ViewModels;
 
 /// <summary>
-/// Stage 1: pick the architectural link and the levels to set up, and mark one Main level.
+/// Stage 1: pick the architectural link and the levels to set up, and mark one Main level. Also carries the
+/// "Match coordinates" checkbox: the link is assessed (read-only) on open and whenever it changes, and the
+/// command reuses that assessment instead of assessing again. The checkbox isn't persisted; it starts on every run.
 /// Runs on the Revit thread (modal dialog), so it holds Revit objects directly.
 /// </summary>
 public class TurboSetupLinkLevelViewModel : ViewModelBase
@@ -31,7 +34,12 @@ public class TurboSetupLinkLevelViewModel : ViewModelBase
         public override string ToString() => DisplayName;
     }
 
+    private readonly Document _doc;
     private LinkOption _selectedLink;
+    private bool _matchCoordinates;
+    private bool _canChangeMatchCoordinates;
+    private string _coordinateStatus;
+    private bool _coordinateStatusIsWarning;
 
     public ObservableCollection<LinkOption> Links { get; } = new ObservableCollection<LinkOption>();
 
@@ -44,8 +52,9 @@ public class TurboSetupLinkLevelViewModel : ViewModelBase
 
     public event Action CloseRequested;
 
-    public TurboSetupLinkLevelViewModel(IEnumerable<LinkOption> links)
+    internal TurboSetupLinkLevelViewModel(Document doc, IEnumerable<LinkOption> links)
     {
+        _doc = doc;
         foreach (var link in links)
             Links.Add(link);
 
@@ -61,8 +70,80 @@ public class TurboSetupLinkLevelViewModel : ViewModelBase
         set
         {
             if (SetProperty(ref _selectedLink, value))
+            {
                 LoadLevels();
+                AssessCoordinates();
+            }
         }
+    }
+
+    /// <summary>The assessment for <see cref="SelectedLink"/>, or null when it couldn't be read.</summary>
+    internal CoordinateAssessment CoordinateAssessment { get; private set; }
+
+    /// <summary>The "Match coordinates to this link" checkbox. On by default whenever there's something to do.</summary>
+    public bool MatchCoordinates
+    {
+        get => _matchCoordinates;
+        set => SetProperty(ref _matchCoordinates, value);
+    }
+
+    /// <summary>Only a link with planned actions lets the user turn the match off.</summary>
+    public bool CanChangeMatchCoordinates
+    {
+        get => _canChangeMatchCoordinates;
+        private set => SetProperty(ref _canChangeMatchCoordinates, value);
+    }
+
+    /// <summary>The line under the checkbox: the planned actions, "already matched", or why it can't match.</summary>
+    public string CoordinateStatus
+    {
+        get => _coordinateStatus;
+        private set => SetProperty(ref _coordinateStatus, value);
+    }
+
+    /// <summary>True when the status is a reason the match can't run (shown in the warning colour).</summary>
+    public bool CoordinateStatusIsWarning
+    {
+        get => _coordinateStatusIsWarning;
+        private set => SetProperty(ref _coordinateStatusIsWarning, value);
+    }
+
+    private void AssessCoordinates()
+    {
+        CoordinateAssessment = null;
+        var link = SelectedLink == null ? null : _doc?.GetElement(SelectedLink.InstanceId) as RevitLinkInstance;
+        if (link == null)
+        {
+            SetCoordinateUi(false, false, "", false);
+            return;
+        }
+
+        CoordinateAssessment a;
+        try
+        {
+            a = CoordinateMatchService.Assess(_doc, link);
+        }
+        catch (Exception ex)
+        {
+            SetCoordinateUi(false, false, $"Couldn't read the coordinates: {ex.Message}", true);
+            return;
+        }
+
+        CoordinateAssessment = a;
+        if (a.IsRefused)
+            SetCoordinateUi(false, false, CoordinateMatchService.RefusalReason(_doc, a), true);
+        else if (!a.HasActions)
+            SetCoordinateUi(true, false, "Already matched — nothing to do.", false);
+        else
+            SetCoordinateUi(true, true, string.Join("\n", CoordinateMatchService.DescribeActions(_doc, a)), false);
+    }
+
+    private void SetCoordinateUi(bool isChecked, bool canChange, string status, bool warning)
+    {
+        MatchCoordinates = isChecked;
+        CanChangeMatchCoordinates = canChange;
+        CoordinateStatus = status;
+        CoordinateStatusIsWarning = warning;
     }
 
     private void LoadLevels()
@@ -74,12 +155,12 @@ public class TurboSetupLinkLevelViewModel : ViewModelBase
         var levels = new FilteredElementCollector(SelectedLink.LinkDocument)
             .OfClass(typeof(Level))
             .Cast<Level>()
-            .OrderBy(l => l.Elevation)
+            .OrderBy(l => l.ProjectElevation)
             .ToList();
 
         foreach (var level in levels)
         {
-            var row = new LevelRowViewModel(level.Id, level.Name, level.Elevation);
+            var row = new LevelRowViewModel(level.Id, level.Name, level.Elevation, level.ProjectElevation);
             row.MainRequested += OnMainRequested;
             row.PropertyChanged += OnLevelRowChanged;
             Levels.Add(row);
@@ -128,7 +209,7 @@ public class TurboSetupLinkLevelViewModel : ViewModelBase
     /// </summary>
     public IReadOnlyList<LevelRowViewModel> GetSelectedLevels(out int mainIndex)
     {
-        var selected = Levels.Where(l => l.IsIncluded).OrderBy(l => l.Elevation).ToList();
+        var selected = Levels.Where(l => l.IsIncluded).OrderBy(l => l.ProjectElevation).ToList();
         mainIndex = System.Math.Max(0, selected.FindIndex(l => l.IsMain));
         return selected;
     }

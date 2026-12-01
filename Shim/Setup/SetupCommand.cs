@@ -48,6 +48,8 @@ public class SetupCommand : IExternalCommand
                 return RunNameSpaces(doc0, force: false);
             case TurboSetupLandingWindow.SetupChoice.NameSpacesForce:
                 return RunNameSpaces(doc0, force: true);
+            case TurboSetupLandingWindow.SetupChoice.MatchCoordinates:
+                return RunMatchCoordinates(uidoc0, ref message);
             default:
                 return Result.Cancelled;
         }
@@ -118,7 +120,7 @@ public class SetupCommand : IExternalCommand
                 .Select(l => new TurboSetupLinkLevelViewModel.LinkOption(l.Id, l.Name, l.GetLinkDocument()))
                 .ToList();
 
-            var stage1Vm = new TurboSetupLinkLevelViewModel(linkOptions);
+            var stage1Vm = new TurboSetupLinkLevelViewModel(doc, linkOptions);
             var stage1 = new TurboSetupLinkLevelWindow(stage1Vm);
             new WindowInteropHelper(stage1) { Owner = owner };
             stage1.ShowDialog();
@@ -132,7 +134,8 @@ public class SetupCommand : IExternalCommand
 
             RevitLinkInstance linkInstance = (RevitLinkInstance)doc.GetElement(stage1Vm.SelectedLink.InstanceId);
             Document linkDoc = stage1Vm.SelectedLink.LinkDocument;
-            Transform linkTransform = linkInstance.GetTotalTransform();
+            // The link transform is read inside Execute, after the coordinates step.
+            var coordinates = new CoordinatesChoice(stage1Vm.CoordinateAssessment, stage1Vm.MatchCoordinates);
 
             // ── Indexing + planned views ──
             var indices = LevelIndexer.ComputeIndexStrings(selectedRows.Count, mainIndex);
@@ -230,7 +233,7 @@ public class SetupCommand : IExternalCommand
             }
 
             // ── Execution ──
-            var result = Execute(uidoc, doc, linkDoc, linkInstance, linkTransform,
+            var result = Execute(uidoc, doc, linkDoc, linkInstance, coordinates,
                 selectedLevels, plannedViews, mapping, linkSupported);
 
             if (!spacesTemplatePresent)
@@ -245,6 +248,7 @@ public class SetupCommand : IExternalCommand
             };
             string summary =
                 "TurboSetup Complete\n\n" +
+                $"{result.CoordinatesSummary}\n\n" +
                 $"Levels copied: {result.LevelsCopied}\n" +
                 $"Views created: {result.ViewsCreated}\n" +
                 $"Views skipped (name already existed): {result.ViewsSkippedExisting}\n" +
@@ -317,6 +321,99 @@ public class SetupCommand : IExternalCommand
         return Result.Succeeded;
     }
 
+    /// <summary>
+    /// Match Coordinates to Link: Acquire the architect's coordinates, match the Project Base Point, pin the link
+    /// (only the actions <see cref="CoordinateMatchService.Assess"/> plans). Safe to re-run: a matched model just
+    /// reports. One transaction, so one Undo puts it back.
+    /// </summary>
+    private static Result RunMatchCoordinates(UIDocument uidoc, ref string message)
+    {
+        const string title = "Match Coordinates to Link";
+        Document doc = uidoc.Document;
+
+        var allLinks = new FilteredElementCollector(doc)
+            .OfClass(typeof(RevitLinkInstance))
+            .Cast<RevitLinkInstance>()
+            .ToList();
+        var loadedLinks = allLinks.Where(l => l.GetLinkDocument() != null).ToList();
+
+        // Link choice: a selected loaded link, else the only loaded link, else ask.
+        RevitLinkInstance link = uidoc.Selection.GetElementIds()
+            .Select(id => doc.GetElement(id))
+            .OfType<RevitLinkInstance>()
+            .FirstOrDefault(l => l.GetLinkDocument() != null)
+            ?? (loadedLinks.Count == 1 ? loadedLinks[0] : null);
+
+        if (link == null)
+        {
+            string why = loadedLinks.Count > 1
+                ? "Several links are loaded. Select the architect's link, then run Match Coordinates again."
+                : allLinks.Count > 0
+                    ? "The architectural link is unloaded.\n\nReload it (Manage → Manage Links) and run Match Coordinates again."
+                    : "There is no architectural link.\n\nLink the architect's model Origin to Origin, then run Match Coordinates.";
+            TaskDialog.Show(title, why);
+            return Result.Cancelled;
+        }
+
+        CoordinateAssessment a = CoordinateMatchService.Assess(doc, link);
+
+        if (a.IsRefused)
+        {
+            TaskDialog.Show(title, $"{a.LinkName}\n\n{CoordinateMatchService.RefusalReason(doc, a)}\n\nNo changes were made.");
+            return Result.Cancelled;
+        }
+
+        if (!a.HasActions)
+        {
+            TaskDialog.Show(title,
+                $"{a.LinkName}\n\nAlready matched: coordinates acquired, base point matched, link pinned. Nothing to do.");
+            return Result.Cancelled;
+        }
+
+        var confirm = new TaskDialog(title)
+        {
+            MainInstruction = $"Match coordinates to {a.LinkName}?",
+            MainContent = string.Join("\n", CoordinateMatchService.DescribeActions(doc, a).Select(l => "• " + l)),
+            CommonButtons = TaskDialogCommonButtons.Ok | TaskDialogCommonButtons.Cancel,
+            DefaultButton = TaskDialogResult.Ok,
+        };
+        if (confirm.Show() != TaskDialogResult.Ok)
+            return Result.Cancelled;
+
+        string before = CoordinateMatchService.DescribeOrigin(doc);
+        CoordinateApplyResult applied;
+        try
+        {
+            // Borrow only what the planned actions edit, before writing anything.
+            WorksharingLease.AcquireOrThrow(doc, CoordinateMatchService.WorkingSet(doc, link, a.Actions), "coordinate element");
+            using (var t = new Transaction(doc, "TurboSetup - Match Coordinates"))
+            {
+                t.Start();
+                applied = CoordinateMatchService.Apply(doc, link, a.Actions);
+                CommitGuard.CommitOrThrow(t);
+            }
+        }
+        catch (WorksharingException ex)
+        {
+            TaskDialog.Show(title, $"{ex.Message}\n\nNo changes were made.");
+            return Result.Failed;
+        }
+        catch (Exception ex)
+        {
+            // The transaction rolled back on dispose; Failed discards anything else.
+            message = ex.Message;
+            TaskDialog.Show(title, $"Revit refused the match:\n{ex.Message}\n\nNo changes were made.");
+            return Result.Failed;
+        }
+
+        var appliedLines = CoordinateMatchService.DescribeApplied(doc, applied);
+        string summary = $"{a.LinkName}\n\n" +
+                         (appliedLines.Count > 0 ? string.Join("\n", appliedLines) : "Nothing changed.") +
+                         $"\n\nInternal origin before: {before}\nInternal origin after: {CoordinateMatchService.DescribeOrigin(doc)}";
+        TaskDialog.Show(title, summary);
+        return Result.Succeeded;
+    }
+
     /// <summary>True when the running Revit can write Custom link overrides (2025 and later).</summary>
     private static bool LinkStepSupported() =>
         int.TryParse(UpdateConstants.RevitVersion, out int year) && year >= 2025;
@@ -326,7 +423,7 @@ public class SetupCommand : IExternalCommand
         Document doc,
         Document linkDoc,
         RevitLinkInstance linkInstance,
-        Transform linkTransform,
+        CoordinatesChoice coordinates,
         IList<SelectedLevel> selectedLevels,
         IList<PlannedView> plannedViews,
         IDictionary<string, ElementId> mapping,
@@ -343,11 +440,32 @@ public class SetupCommand : IExternalCommand
         // yet, so a refusal (WorksharingException) leaves the model untouched.
         WorksharingLease.AcquireOrThrow(doc, ProjectSetupWorkingSet(doc, linkInstance.GetTypeId()), "element");
 
+        // Coordinates get their own, non-throwing lease, so a teammate holding the base point or the link skips
+        // the match instead of blocking setup. Decided before the group opens (a lease needs no open transaction).
+        CoordinateActions coordinateActions = PlanCoordinates(doc, linkInstance, coordinates, result);
+
         using (var group = new TransactionGroup(doc, "TurboSetup"))
         {
             group.Start();
             try
             {
+                // 0. Match coordinates (Acquire + base point + pin), when ticked, planned and leased.
+                if (!coordinateActions.NothingToDo)
+                {
+                    using (var t = new Transaction(doc, "Match coordinates"))
+                    {
+                        t.Start();
+                        var applied = CoordinateMatchService.Apply(doc, linkInstance, coordinateActions);
+                        CommitGuard.CommitOrThrow(t);
+                        result.CoordinatesSummary = "Coordinates: matched to the architect's link." +
+                            string.Concat(CoordinateMatchService.DescribeApplied(doc, applied).Select(l => "\n  • " + l));
+                    }
+                }
+
+                // Read after step 0. Acquire leaves an Origin-to-Origin link's transform unchanged (spike), but a
+                // fresh read costs nothing.
+                Transform linkTransform = linkInstance.GetTotalTransform();
+
                 // Snapshot every host level BEFORE copying — this exact set is the deletion target.
                 var originalLevelIds = new FilteredElementCollector(doc)
                     .OfClass(typeof(Level))
@@ -492,6 +610,53 @@ public class SetupCommand : IExternalCommand
         }
 
         return result;
+    }
+
+    /// <summary>The Stage 1 coordinates assessment (null when it couldn't be read) and the checkbox.</summary>
+    private sealed record CoordinatesChoice(CoordinateAssessment Assessment, bool Match);
+
+    /// <summary>
+    /// Decides Project Setup's coordinates step and writes its summary line. Returns the actions to run, which are
+    /// <see cref="CoordinateActions.None"/> unless the box is ticked, there's something to do and the coordinates
+    /// lease was granted. A refused lease skips the match and setup carries on.
+    /// </summary>
+    private static CoordinateActions PlanCoordinates(
+        Document doc, RevitLinkInstance link, CoordinatesChoice choice, SetupResult result)
+    {
+        const string later = "Run Match Coordinates to Link later.";
+        CoordinateAssessment a = choice.Assessment;
+
+        if (a == null)
+        {
+            result.CoordinatesSummary = $"Coordinates: not matched — couldn't read them. {later}";
+            return CoordinateActions.None;
+        }
+        if (a.IsRefused)
+        {
+            result.CoordinatesSummary = $"Coordinates: NOT MATCHED — {CoordinateMatchService.RefusalReason(doc, a)}";
+            return CoordinateActions.None;
+        }
+        if (!a.HasActions)
+        {
+            result.CoordinatesSummary = "Coordinates: already matched.";
+            return CoordinateActions.None;
+        }
+        if (!choice.Match)
+        {
+            result.CoordinatesSummary = $"Coordinates: skipped (turned off). {later}";
+            return CoordinateActions.None;
+        }
+
+        LeaseResult lease = WorksharingLease.Acquire(
+            doc, CoordinateMatchService.WorkingSet(doc, link, a.Actions), "coordinate element");
+        if (!lease.IsGranted)
+        {
+            result.CoordinatesSummary =
+                $"Coordinates: skipped — {lease.DenialMessage}\nRun Match Coordinates to Link after they sync.";
+            return CoordinateActions.None;
+        }
+
+        return a.Actions;
     }
 
     /// <summary>

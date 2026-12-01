@@ -6,7 +6,8 @@ namespace TurboSuite.Setup.Views;
 /// <summary>
 /// TurboSetup launcher — a single fixed-size, suite-styled window that swaps its content as the user
 /// clicks through, replacing the old native TaskDialog menus. Page 1 routes to Project Setup (which
-/// runs its existing wizard unchanged) or forward to Page 2; Page 2 offers the Name-Spaces choice.
+/// runs its existing wizard unchanged), Match Coordinates to Link, or forward to Page 2; Page 2 offers the
+/// Name-Spaces choice.
 /// The command reads <see cref="Choice"/> after <c>ShowDialog</c> returns.
 /// </summary>
 public partial class TurboSetupLandingWindow : Window
@@ -16,7 +17,8 @@ public partial class TurboSetupLandingWindow : Window
         Cancel,
         ProjectSetup,
         NameSpacesBlankOnly,
-        NameSpacesForce
+        NameSpacesForce,
+        MatchCoordinates
     }
 
     public SetupChoice Choice { get; private set; } = SetupChoice.Cancel;
@@ -34,6 +36,13 @@ public partial class TurboSetupLandingWindow : Window
     }
 
     private void NameSpaces_Click(object sender, RoutedEventArgs e) => ShowNameSpacesPage();
+
+    private void MatchCoordinates_Click(object sender, RoutedEventArgs e)
+    {
+        Choice = SetupChoice.MatchCoordinates;
+        DialogResult = true;
+        Close();
+    }
 
     private void Back_Click(object sender, RoutedEventArgs e) => ShowLandingPage();
 

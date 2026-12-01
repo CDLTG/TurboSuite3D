@@ -23,21 +23,23 @@ public static class RegionNamingService
         int processed = 0, skipped = 0, ambiguous = 0, unmatched = 0;
         var ambiguousDetails = new List<AmbiguousRegion>();
         var unmatchedRegionIds = new List<ElementId>();
-        double northAngle = GetTextRotationAngle(doc);
 
-        // A TextNote's on-screen angle is view-relative: rotation 0 renders horizontal no matter
-        // how the crop is rotated. So in a rotated crop the labels read horizontal instead of
-        // running with the model. To make them align to the model (parallel to the walls/rooms
-        // they name) we counter-rotate every note by -cropAngle — EXCEPT at square crop rotations
-        // (0/90/180/270), where we snap upright so labels never render sideways or upside-down
-        // (same rule as TurboDriver's stack). `totalTilt` folds this together with the existing
-        // Project-North compensation and drives BOTH the note rotation and the description offset,
-        // so the description stays directly beneath the (now-tilted) label. Identity at crop 0°
-        // (textCropRotation = 0, ScreenOffsetToModel = identity) — un-rotated production views are
-        // byte-for-byte unaffected.
-        double cropAngle = ViewOrientationHelper.GetViewRotation(view);
-        double textCropRotation = ViewOrientationHelper.IsNearRightAngle(cropAngle) ? 0.0 : -cropAngle;
-        double totalTilt = northAngle + textCropRotation;
+        // Labels run parallel to the CAD they came from, as it appears in THIS view. TextNote.Create is always
+        // square to the screen, and a model-Z rotation by θ turns it θ on screen (spike), so the tilt is the
+        // CAD's X axis measured on screen, snapped near right angles and folded into Revit's Keep Readable range
+        // (LabelTilt). The on-screen angle already includes Project/True North and any crop rotation, so neither
+        // ProjectPosition.Angle nor the crop is read here: those broke on RVT-acquired frames (text-fan spike).
+        // Each label and its description share one tilt, so the description sits directly below on screen.
+        double TiltFor(XYZ cadXAxis)
+        {
+            if (cadXAxis == null) return 0;
+            double screen = Math.Atan2(cadXAxis.DotProduct(view.UpDirection), cadXAxis.DotProduct(view.RightDirection));
+            return LabelTilt.FromScreenAngle(screen);
+        }
+
+        // For a note with no CAD entry of its own (the centroid note below): the first CAD entry's tilt, so it
+        // matches its neighbours instead of sitting square among tilted labels.
+        double viewTilt = cadRoomData.Count > 0 ? TiltFor(cadRoomData[0].CadXAxis) : 0;
 
         // Collect all TextNotes in the view for existing-comment checks
         var viewTextNotes = new FilteredElementCollector(doc, view.Id)
@@ -48,12 +50,12 @@ public static class RegionNamingService
         // Create a styled, tilt-rotated note and register it into viewTextNotes so later dedup checks in
         // THIS run see it — the list starts as the pre-run snapshot and grows as notes are placed, so two
         // CAD entries (or two regions) resolving to identical in-zone text no longer each place a duplicate.
-        TextNote PlaceNote(ElementId typeId, XYZ point, string content)
+        TextNote PlaceNote(ElementId typeId, XYZ point, string content, double tilt)
         {
             var note = TextNote.Create(doc, view.Id, point, content, typeId);
             note.HorizontalAlignment = HorizontalTextAlignment.Center;
             note.VerticalAlignment = VerticalTextAlignment.Middle;
-            RotateNote(doc, note, point, totalTilt);
+            RotateNote(doc, note, point, tilt);
             viewTextNotes.Add(note);
             return note;
         }
@@ -88,16 +90,17 @@ public static class RegionNamingService
                 {
                     // Single ceiling height — combine with room name at height's CAD location
                     var heightEntry = existingHeightEntries[0];
+                    double tilt = TiltFor(heightEntry.CadXAxis);
                     var (entryHeight, description) = CleanCeilingHeight(heightEntry.CeilingHeight);
                     string textContent = BuildTextContent(region.ExistingComments, entryHeight);
                     if (!string.IsNullOrEmpty(textContent))
                     {
-                        PlaceNote(textNoteTypeId, heightEntry.RevitPoint, textContent);
+                        PlaceNote(textNoteTypeId, heightEntry.RevitPoint, textContent, tilt);
 
                         if (!string.IsNullOrEmpty(description) && descriptionTextNoteTypeId != ElementId.InvalidElementId)
                         {
-                            var descPoint = GetDescriptionPoint(view, heightEntry.RevitPoint, totalTilt);
-                            PlaceNote(descriptionTextNoteTypeId, descPoint, description);
+                            var descPoint = GetDescriptionPoint(view, heightEntry.RevitPoint, tilt);
+                            PlaceNote(descriptionTextNoteTypeId, descPoint, description, tilt);
                         }
                     }
                 }
@@ -110,23 +113,29 @@ public static class RegionNamingService
                     // height the name and the height became two notes at one point, drawn on top of each
                     // other. With no name entry in the region, the name goes at the centroid.
                     if (!insideExisting.Any(cd => !string.IsNullOrEmpty(cd.RoomName)))
-                        PlaceNote(textNoteTypeId, ComputeCentroid(region.BoundaryLoops[0]), region.ExistingComments);
+                    {
+                        // No name entry: tilt like the region's own (height-only) entries, else like the view.
+                        double centroidTilt = insideExisting.Count > 0 ? TiltFor(insideExisting[0].CadXAxis) : viewTilt;
+                        PlaceNote(textNoteTypeId, ComputeCentroid(region.BoundaryLoops[0]), region.ExistingComments,
+                            centroidTilt);
+                    }
 
                     foreach (var cadEntry in insideExisting)
                     {
+                        double tilt = TiltFor(cadEntry.CadXAxis);
                         var (entryHeight, description) = CleanCeilingHeight(cadEntry.CeilingHeight);
                         string entryName = string.IsNullOrEmpty(cadEntry.RoomName) ? "" : region.ExistingComments;
                         string textContent = BuildTextContent(entryName, entryHeight);
                         if (string.IsNullOrEmpty(textContent)) continue;
 
                         if (!HasMatchingTextNote(viewTextNotes, region.BoundaryLoops, cadEntry.RevitPoint, textContent))
-                            PlaceNote(textNoteTypeId, cadEntry.RevitPoint, textContent);
+                            PlaceNote(textNoteTypeId, cadEntry.RevitPoint, textContent, tilt);
 
                         if (!string.IsNullOrEmpty(description) && descriptionTextNoteTypeId != ElementId.InvalidElementId)
                         {
-                            var descPoint = GetDescriptionPoint(view, cadEntry.RevitPoint, totalTilt);
+                            var descPoint = GetDescriptionPoint(view, cadEntry.RevitPoint, tilt);
                             if (!HasMatchingTextNote(viewTextNotes, region.BoundaryLoops, descPoint, description))
-                                PlaceNote(descriptionTextNoteTypeId, descPoint, description);
+                                PlaceNote(descriptionTextNoteTypeId, descPoint, description, tilt);
                         }
                     }
                 }
@@ -188,19 +197,20 @@ public static class RegionNamingService
             {
                 // Single name + single height — combine at the name location
                 var nameEntry = nameEntries[0];
+                double tilt = TiltFor(nameEntry.CadXAxis);
                 var (entryHeight, description) = CleanCeilingHeight(heightEntries[0].CeilingHeight);
                 string textContent = BuildTextContent(nameEntry.RoomName, entryHeight);
                 if (!string.IsNullOrEmpty(textContent)
                     && !HasMatchingTextNote(viewTextNotes, region.BoundaryLoops, nameEntry.RevitPoint, textContent))
                 {
-                    PlaceNote(textNoteTypeId, nameEntry.RevitPoint, textContent);
+                    PlaceNote(textNoteTypeId, nameEntry.RevitPoint, textContent, tilt);
                 }
 
                 if (!string.IsNullOrEmpty(description) && descriptionTextNoteTypeId != ElementId.InvalidElementId)
                 {
-                    var descPoint = GetDescriptionPoint(view, nameEntries[0].RevitPoint, totalTilt);
+                    var descPoint = GetDescriptionPoint(view, nameEntry.RevitPoint, tilt);
                     if (!HasMatchingTextNote(viewTextNotes, region.BoundaryLoops, descPoint, description))
-                        PlaceNote(descriptionTextNoteTypeId, descPoint, description);
+                        PlaceNote(descriptionTextNoteTypeId, descPoint, description, tilt);
                 }
             }
             else
@@ -208,20 +218,21 @@ public static class RegionNamingService
                 // Place each entry independently at its own location
                 foreach (var cadEntry in inside)
                 {
+                    double tilt = TiltFor(cadEntry.CadXAxis);
                     var (entryHeight, description) = CleanCeilingHeight(cadEntry.CeilingHeight);
                     string textContent = BuildTextContent(cadEntry.RoomName, entryHeight);
                     if (string.IsNullOrEmpty(textContent)) continue;
 
                     if (!HasMatchingTextNote(viewTextNotes, region.BoundaryLoops, cadEntry.RevitPoint, textContent))
                     {
-                        PlaceNote(textNoteTypeId, cadEntry.RevitPoint, textContent);
+                        PlaceNote(textNoteTypeId, cadEntry.RevitPoint, textContent, tilt);
                     }
 
                     if (!string.IsNullOrEmpty(description) && descriptionTextNoteTypeId != ElementId.InvalidElementId)
                     {
-                        var descPoint = GetDescriptionPoint(view, cadEntry.RevitPoint, totalTilt);
+                        var descPoint = GetDescriptionPoint(view, cadEntry.RevitPoint, tilt);
                         if (!HasMatchingTextNote(viewTextNotes, region.BoundaryLoops, descPoint, description))
-                            PlaceNote(descriptionTextNoteTypeId, descPoint, description);
+                            PlaceNote(descriptionTextNoteTypeId, descPoint, description, tilt);
                     }
                 }
             }
@@ -360,29 +371,12 @@ public static class RegionNamingService
     }
 
     /// <summary>
-    /// Returns the angle needed to rotate TextNotes so they align with model elements
-    /// in a Project North-oriented view. At orthogonal angles (0°, ±90°, 180°) Revit
-    /// auto-orients TextNotes correctly, so no rotation is needed. For non-orthogonal
-    /// angles the negated ProjectPosition.Angle is applied.
-    /// </summary>
-    private static double GetTextRotationAngle(Document doc)
-    {
-        ProjectPosition pp = doc.ActiveProjectLocation.GetProjectPosition(XYZ.Zero);
-        double angle = pp.Angle;
-
-        double mod = Math.Abs(angle % (Math.PI / 2));
-        if (mod < 1e-6 || Math.Abs(mod - Math.PI / 2) < 1e-6)
-            return 0;
-
-        return -angle;
-    }
-
-    /// <summary>
     /// Offsets a point "below" the main text, in the note's own tilted frame. The offset is a
     /// screen-down half-foot (one text-line pitch at 1/4"; × K of the view, since the notes' rendered
-    /// height scales with it — PlanScale) rotated by <paramref name="tilt"/> (Project-North comp + crop
-    /// counter-rotation), mapped into model space via the view so it lands directly under the
-    /// note the user sees. Identity in an un-rotated view (tilt = 0, mapping = identity).
+    /// height scales with it — PlanScale) rotated by <paramref name="tilt"/> (the label's on-screen tilt,
+    /// always within Keep Readable's (−90°, 90°], so "below" here is below as drawn), mapped into model
+    /// space via the view so it lands directly under the note the user sees. Identity in an un-rotated view
+    /// with a square CAD (tilt = 0, mapping = identity).
     /// </summary>
     private static XYZ GetDescriptionPoint(View view, XYZ anchor, double tilt)
     {
@@ -394,8 +388,8 @@ public static class RegionNamingService
     }
 
     /// <summary>
-    /// Rotates a TextNote about the vertical axis by <paramref name="tilt"/> (Project-North
-    /// compensation folded together with the view's crop counter-rotation) if it is non-zero.
+    /// Rotates a TextNote about the vertical axis by <paramref name="tilt"/> (the CAD's on-screen
+    /// angle, from <see cref="LabelTilt"/>) if it is non-zero.
     /// </summary>
     private static void RotateNote(Document doc, TextNote note, XYZ center, double tilt)
     {

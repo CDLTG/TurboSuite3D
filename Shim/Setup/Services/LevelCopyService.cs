@@ -48,11 +48,12 @@ internal static class LevelCopyService
                 original.Name = $"zzTS_old_{original.Id.GetHashCode()}_{original.Name}";
         }
 
-        // 2. Source levels sorted ascending by elevation — the order we'll match copies back in.
+        // 2. Source levels sorted ascending by elevation — the order we'll match copies back in. ProjectElevation
+        //    (internal frame) so a mix of level-type elevation bases can't reorder them.
         var sortedSources = sourceLevelIds
             .Select(id => (Level)linkDoc.GetElement(id))
             .Where(l => l != null)
-            .OrderBy(l => l.Elevation)
+            .OrderBy(l => l.ProjectElevation)
             .ToList();
 
         var options = new CopyPasteOptions();
@@ -70,7 +71,7 @@ internal static class LevelCopyService
         var newLevels = copiedIds
             .Select(id => hostDoc.GetElement(id))
             .OfType<Level>()
-            .OrderBy(l => l.Elevation)
+            .OrderBy(l => l.ProjectElevation)
             .ToList();
 
         var map = new Dictionary<ElementId, Level>();

@@ -118,6 +118,7 @@ What follows from the matrices:
 - Panel-schedule slot ops are taken as needing the schedule view + panel + touched circuits.
 - Deleting an element is taken as a direct edit of it.
 - A teammate owning a viewport while we edit its view is unknown.
+- TurboSetup's coordinate working set (`CoordinateMatchService.WorkingSet`): taken as the 5 elements a non-workshared Acquire modified, the PBP + active `ProjectLocation` for a base-point move, and the link instance for a pin. Whether `SiteLocation` / `ProjectLocation` can be borrowed at all is unprobed.
 
 When the rule is unsure, **borrow more, not less**. Over-borrowing only blocks a teammate until sync. Under-borrowing falls through to the commit backstop. Neither loses data.
 
@@ -165,7 +166,7 @@ When the rule is unsure, **borrow more, not less**. Over-borrowing only blocks a
 | **TurboMask** | operation | selected TurboMask groups (group + type + members), prior stamps + masking regions at the fixtures, fixture tags in the view, selected detail lines (copy-then-delete) (`RerunWorkingSet`). The view is not edited. The stamp family loads only when missing, so it's always new |
 | **TurboNudge** | operation | the one keypad, leased before the corner pick |
 | **TurboHighlight** | operation | the active view (V/G subcategory or filter visibility) |
-| **TurboSetup** | operation | Project Setup: every original level (renamed or deleted), plan views on them (cascade), `AL_` templates, the Stage 1 link type (Room Bounding) (`ProjectSetupWorkingSet`). Name Spaces: the Spaces it may rename |
+| **TurboSetup** | operation | Project Setup: every original level (renamed or deleted), plan views on them (cascade), `AL_` templates, the Stage 1 link type (Room Bounding) (`ProjectSetupWorkingSet`). Its coordinates step takes a **second, non-throwing** lease on the coordinate working set (below) after that one; refused → coordinates skipped, setup carries on. Match Coordinates to Link: only what the planned actions edit (`CoordinateMatchService.WorkingSet`): Acquire → `SiteLocation`, active `ProjectLocation`, Survey Point, PBP, link instance; base-point move → PBP + active `ProjectLocation`; pin → link instance; nothing planned → nothing borrowed (**not yet probed**). Name Spaces: the Spaces it may rename |
 | **TurboCompact** | — | family documents are never workshared |
 | **TurboDocs, TurboSnoop, TurboTab, TurboFixtureFilter** | — | read-only |
 | **TurboDMX** | session | lock + DMX state store |
@@ -199,6 +200,7 @@ These need a second user on a workshared job. Until they're answered, the predic
 - **`AddToCircuit` / `ElectricalSystem.Create`**: fixture-side, as predicted?
 - **Viewport ownership**: does a teammate owning the viewport block our view edits (TurboName, TurboHighlight, TurboBubble)?
 - **Deleting a teammate-owned element**: refused by the lease as expected?
+- **TurboSetup coordinates**: can `SiteLocation` / the active `ProjectLocation` be borrowed, and does a workshared Acquire modify exactly the 5 elements it does solo? Until probed, a wrong guess fails safe (lease refusal, or `CommitOrThrow` → `Failed` and a full rollback). Probe plan: the local worksharing-hardening checklist, item 10 (survey, two denials, commit, sync).
 - **Duplicate data stores mid-operation**: the warning fires (see the `FindDataStorage` row above), but only probed on a plain read outside any transaction. Whether it lands awkwardly inside a save is still untested.
 
 ## Probing it yourself

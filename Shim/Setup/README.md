@@ -1,11 +1,12 @@
 # TurboSetup
 
-Running TurboSetup opens a **launcher window** (a fixed-size, suite-styled WPF window whose content swaps as you click, `Views/TurboSetupLandingWindow`) with two actions:
+Running TurboSetup opens a **launcher window** (a fixed-size, suite-styled WPF window whose content swaps as you click, `Views/TurboSetupLandingWindow`) with three actions:
 
 - **Project Setup** — new-project setup automation for the 3D (RVT-linked) lighting workflow (below).
 - **Name Spaces from Rooms** — seed Space names from the architect's linked Rooms ([Space naming](#space-naming)).
+- **Match Coordinates to Link** — take the architect's coordinates so our model lands on theirs however they link it ([Coordinates](#coordinates)).
 
-Entry `SetupCommand.cs`; work split across `Services/` (`LevelCopyService`, `ViewGenerationService`, `ViewRangeService`, `ToposolidVisibilityService`, `LinkRoomBoundingService`, `SpaceNamingService`), firm standards in `SetupConstants.cs`, per-version link-graphics seam in `Revit{year}/Setup/LinkGraphicsSeam.cs` (see CLAUDE.md "per-shim split file").
+Entry `SetupCommand.cs`; work split across `Services/` (`CoordinateMatchService`, `LevelCopyService`, `ViewGenerationService`, `ViewRangeService`, `ToposolidVisibilityService`, `LinkRoomBoundingService`, `SpaceNamingService`), firm standards in `SetupConstants.cs`, per-version link-graphics seam in `Revit{year}/Setup/LinkGraphicsSeam.cs` (see CLAUDE.md "per-shim split file").
 
 ## Project Setup
 
@@ -15,13 +16,14 @@ Starting a lighting project from the firm template otherwise means recreating ev
 
 ### Two-stage flow
 
-- **Stage 1 — link + levels:** pick the architectural link and the levels to build views for; mark the main level (drives the level-index strings, e.g. `01`, `02`).
+- **Stage 1 — link + levels:** pick the architectural link and the levels to build views for; mark the main level (drives the level-index strings, e.g. `01`, `02`). A **Match coordinates to this link** checkbox sits under the link picker ([Coordinates](#coordinates)): on whenever there's something to do, with a line listing exactly what it will do; checked and greyed when already matched; unchecked and greyed, with the reason, when the link can't be matched. It isn't saved: every run starts with it on.
 - **Stage 2 — view mapping** *(Revit 2025+ only)*: per planned view, choose the linked architectural view it bases display + view range from. Every row defaults to `(none)` — a conscious per-row choice, never auto-guessed.
 
 A summary dialog reports what was copied, created, skipped, and applied.
 
 ### What it does
 
+- **Matches coordinates first** (when the Stage 1 box is ticked): the same actions as [Match Coordinates to Link](#coordinates), as the first transaction of the run. It takes its **own** worksharing lease, separate from the setup lease, so a teammate holding the base point or the link only skips the match ("Coordinates: skipped — …") and setup carries on. A link that can't be matched (By Shared Coordinates, misplaced, placed twice) doesn't block setup either: levels and views are still placed relative to the link, and the summary leads with "Coordinates: NOT MATCHED — <reason>".
 - **Copies levels** from the linked arch model into the host, then deletes the host template's original placeholder levels (switching the active view off them first so the cascade delete is allowed).
 - **Creates a Floor Plan and RCP view per selected level**, named `{NN} - Floor - Lighting` / `{NN} - RCP - Lighting`, each baked with its firm template (`AL_Floor Plan` / `AL_RCP`) in one shot so the views stay free to take link overrides.
 - **Creates a Spaces floor plan per selected level**, named `{NN} - Floor - Spaces`, baked with `AL_Spaces` the same one-shot way. It has no Stage 2 row: it takes the linked view chosen for its level's Floor view. `AL_Spaces` is optional — without it the Spaces views are skipped and the summary says so, rather than blocking the run.
@@ -49,6 +51,37 @@ The whole run is wrapped in a `TransactionGroup` — any failure rolls back clea
 - **3D RVT-linked projects only.** 2D CAD-linked drafting setup is not yet supported — those projects get a clean "not yet supported" message.
 - Firm standards (template names, view-name suffixes, the `AL_` prefix) are baked into `SetupConstants` — they live in the host project template, so there's no Settings UI or ExtensibleStorage.
 - Views whose target name already exists are skipped (reported in the summary). **This does not make re-running safe on a set-up project:** every run deletes all levels that existed before it, cascade-deleting the views (and their annotation) on them. Project Setup is a new-project operation only.
+
+## Coordinates
+
+We're a sub-consultant: the architect links **our** model into theirs, either **Origin to Origin** or **By Shared Coordinates**. A firm-template project's shared coordinates are the template default, so without a match only Origin to Origin lands. **Match Coordinates to Link** (and Project Setup's checkbox) fixes that with three independent actions:
+
+1. **Acquire Coordinates** from the architect's link (needs the link placed Origin to Origin).
+2. **Move our Project Base Point** onto the architect's.
+3. **Pin the link** (it's now known-correct).
+
+The decision is the pure classifier `Core/Setup/CoordinateAlignment.cs` (unit-tested); `Services/CoordinateMatchService` gathers its input and runs the actions. It compares the two shared frames at five sample points and checks whether the link is Origin to Origin:
+
+| State | Link placement | Shared frames | Actions |
+|---|---|---|---|
+| `NeedsAcquire` | Origin to Origin | differ | Acquire, plus base point / pin as needed |
+| `Aligned` | Origin to Origin | match | base point / pin as needed (a model acquired by hand in Revit's UI lands here); else "nothing to do" |
+| `SharedOnly` | moved/rotated | match | none; the architect must link our model By Shared Coordinates too |
+| `Misplaced` | moved/rotated | differ | refused: acquiring would lock in a placement that may be wrong. Re-link Origin to Origin |
+| `MultiplePlacements` | placed more than once | — | refused (the API throws) |
+
+Also refused in a **template** (`.rte`): it would copy one architect's coordinates and geolocation into every future job. Match Coordinates is safe to re-run: a matched model just reports. One transaction, so one Undo puts it back.
+
+**The link choice** on the landing button: a selected loaded link, else the only loaded link, else it asks you to select the architect's link and run it again.
+
+**Spike-confirmed facts** (Revit 2025.4, Cactus Wren + a 2D test project; full write-up on `CoordinateMatchService`):
+
+- `Document.AcquireCoordinates` exists in 2024/2025/2026 and **needs an open transaction**. It modifies exactly 5 elements (`SiteLocation`, the active `ProjectLocation`, Survey Point, Project Base Point, the link instance) and adds/deletes none. Re-acquiring throws, so the classifier pre-checks.
+- The first committed API Acquire (2026-12-01, Revit 2025, non-workshared, Cactus Wren Origin to Origin) **posted no warnings or failure dialogs**. The internal origin went from Elev 0 / angle 0 to Elev 1360' / angle to True North 200°; a re-run reported "Already matched".
+- Acquire **always replaces geolocation** with the link's (the UI asks; the API doesn't), and moves our Survey Point onto the link's.
+- Acquire doesn't move the Project Base Point. Moving it changes nothing else (geometry, Survey Point, link transform, `ProjectElevation`); it modifies the PBP and the active `ProjectLocation`.
+- The firm level head type bases on the **Survey Point**, so after Acquire level heads read real-world elevations (e.g. 1358'-6") while `Level.ProjectElevation` is unchanged. Code that needs where geometry sits uses `ProjectElevation` (see `PlanDisplayElevation`).
+- Not yet probed on a **workshared** model (needs a second user); see WORKSHARING.md "Open questions". The worksharing primitives make each wrong assumption fail safe: a clean refusal or a full rollback.
 
 ## Space naming
 

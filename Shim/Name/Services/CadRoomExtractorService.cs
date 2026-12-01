@@ -129,7 +129,7 @@ public static class CadRoomExtractorService
             var cadPointFeet = new XYZ(cadX * unitToFeet, cadY * unitToFeet, 0);
             var revitPoint = cadTransform.OfPoint(cadPointFeet);
 
-            results.Add(new CadRoomData(roomName, ceilingHeight, revitPoint));
+            results.Add(new CadRoomData(roomName, ceilingHeight, revitPoint, cadTransform.BasisX));
         }
     }
 
@@ -221,14 +221,14 @@ public static class CadRoomExtractorService
 
         foreach (var c in clusters)
             results.Add(new CadRoomData(
-                c.Text, "", cadTransform.OfPoint(new XYZ(c.Anchor.X, c.Anchor.Y, 0))));
+                c.Text, "", cadTransform.OfPoint(new XYZ(c.Anchor.X, c.Anchor.Y, 0)), cadTransform.BasisX));
 
         // Separate ceiling-height entries at their own locations. `ceilingTexts` is populated above only when
         // there is a ceiling source distinct from the room-name text — a different layer, or a block — so the
         // "no ceiling source" and "same layer, no block" cases contribute nothing here and this loop is a
         // no-op for them. That is what collapses the three original emit branches into these two loops.
         foreach (var (heightText, heightPoint) in ceilingTexts)
-            results.Add(new CadRoomData("", heightText, heightPoint));
+            results.Add(new CadRoomData("", heightText, heightPoint, cadTransform.BasisX));
     }
 
     private static (string Text, double X, double Y, string Layer, double Height)? ExtractTextFromEntity(Entity entity)

@@ -68,6 +68,13 @@
                                Text="Pull architect Room names onto Spaces — blank-only by default, or a force re-pull."/>
                 </StackPanel>
             </Button>
+            <Button Style="{StaticResource CommandLinkStyle}" Click="MatchCoordinates_Click">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource CommandLinkTitle}" Text="Match Coordinates to Link"/>
+                    <TextBlock Style="{StaticResource CommandLinkBlurb}"
+                               Text="Take the architect's coordinates from their Origin-to-Origin link, match the base point and pin the link, so our model lands on theirs however they link it. Project Setup does this too; use this for a model set up without it."/>
+                </StackPanel>
+            </Button>
         </StackPanel>
 
         <!-- ── Page 2: Name Spaces choice ── -->

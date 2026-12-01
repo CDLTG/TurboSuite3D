@@ -79,5 +79,8 @@ internal sealed class SetupResult
     /// <summary>True when the running Revit (2024) can't set Custom link overrides — link step skipped.</summary>
     public bool LinkStepUnavailable { get; set; }
 
+    /// <summary>The coordinates step's outcome line(s): matched, already matched, skipped, or why not matched.</summary>
+    public string CoordinatesSummary { get; set; } = "Coordinates: not checked.";
+
     public List<string> Notes { get; } = new List<string>();
 }

@@ -11,19 +11,26 @@ public class LevelRowViewModel : ViewModelBase
     private bool _isIncluded;
     private bool _isMain;
 
-    public LevelRowViewModel(ElementId sourceLevelId, string name, double elevation)
+    public LevelRowViewModel(ElementId sourceLevelId, string name, double elevation, double projectElevation)
     {
         SourceLevelId = sourceLevelId;
         Name = name;
         Elevation = elevation;
+        ProjectElevation = projectElevation;
     }
 
     public ElementId SourceLevelId { get; }
 
     public string Name { get; }
 
-    /// <summary>Elevation in internal units (feet); used for sorting and the default-Main rule.</summary>
+    /// <summary>The level head's elevation (feet), as the architect's model shows it. Display only.</summary>
     public double Elevation { get; }
+
+    /// <summary>
+    /// Elevation from the internal origin (feet): what rows sort by. Unlike <see cref="Elevation"/>, it doesn't
+    /// depend on the level type's elevation base (Survey Point vs Project Base Point).
+    /// </summary>
+    public double ProjectElevation { get; }
 
     /// <summary>Elevation shown to the user, rounded to feet with two decimals.</summary>
     public string ElevationDisplay => $"{Elevation:0.00} ft";

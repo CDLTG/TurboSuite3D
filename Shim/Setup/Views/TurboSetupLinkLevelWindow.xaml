@@ -68,6 +68,21 @@
             <TextBlock Text="Architectural link:" FontWeight="SemiBold" Margin="0,0,0,4"/>
             <ComboBox ItemsSource="{Binding Links}" SelectedItem="{Binding SelectedLink}"
                       DisplayMemberPath="DisplayName"/>
+            <CheckBox Content="Match coordinates to this link" Margin="0,8,0,0"
+                      IsChecked="{Binding MatchCoordinates}"
+                      IsEnabled="{Binding CanChangeMatchCoordinates}"/>
+            <TextBlock Text="{Binding CoordinateStatus}" TextWrapping="Wrap" Margin="20,2,0,0">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                        <Setter Property="Foreground" Value="#666"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding CoordinateStatusIsWarning}" Value="True">
+                                <Setter Property="Foreground" Value="#B05000"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
         </StackPanel>
 
         <!-- Level table -->
