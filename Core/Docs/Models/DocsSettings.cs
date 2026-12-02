@@ -44,12 +44,12 @@ public class DocsSettings
     public string LoadsSelectedSortColumn { get; set; } = "CircuitNumber";
     // Load Schedule export mode: false = By Circuit (flat list, default), true = By Room (grouped).
     public bool LoadsByRoom { get; set; }
-    // By-Circuit page size: false = Letter (default), true = 8.5x28.5 construction strip. Only
-    // meaningful when !LoadsByRoom — the Format radios are mutually exclusive, so the
-    // invalid (LoadsByRoom && LoadsUseLargeFormat) pair is never written.
+    // Page size for either grouping: false = Letter (default), true = 8.5x28.5 construction strip.
+    // Both true = By Room (Construction); a build older than that format reads the pair as plain
+    // By Room (it checks LoadsByRoom first).
     public bool LoadsUseLargeFormat { get; set; }
-    // Excel (By Circuit) export: when true it wins over both flags above. Like them, only one of
-    // the three is ever written true, so each Format radio round-trips on its own.
+    // Excel (By Circuit) export: when true it wins over both flags above, and is always written
+    // alone, so each of the five Format radios round-trips on its own.
     public bool LoadsExportExcel { get; set; }
 
     // Power Supplies tab settings

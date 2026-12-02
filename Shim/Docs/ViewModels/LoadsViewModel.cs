@@ -12,12 +12,12 @@ using TurboSuite.Shared.ViewModels;
 
 namespace TurboSuite.Docs.ViewModels;
 
-/// <summary>The four mutually-exclusive Load Schedule outputs. Page size is not an orthogonal
-/// axis here — the 28.5" construction strip only exists for By Circuit — so it collapses into a
-/// single radio group rather than a separate Page Size row (contrast the Power Supplies tab,
-/// where Large applies to all outputs and stays orthogonal). <see cref="ExcelByCircuit"/> is the
-/// By Circuit list written to .xlsx instead of PDF.</summary>
-public enum LoadsFormat { ByCircuit, ByCircuitConstruction, ByRoom, ExcelByCircuit }
+/// <summary>The five mutually-exclusive Load Schedule outputs, one radio group. The tab always
+/// produces exactly one document, so page size stays folded into the single Format choice rather
+/// than a separate Page Size row (contrast the Power Supplies tab, whose checkboxes merge several
+/// outputs into one PDF and where Large applies to all of them). <see cref="ExcelByCircuit"/> is
+/// the By Circuit list written to .xlsx instead of PDF.</summary>
+public enum LoadsFormat { ByCircuit, ByCircuitConstruction, ByRoom, ByRoomConstruction, ExcelByCircuit }
 
 public class LoadsViewModel : ViewModelBase
 {
@@ -34,7 +34,7 @@ public class LoadsViewModel : ViewModelBase
     public string ProjectName { get; }
     public ObservableCollection<LoadsCircuitModel> Circuits { get; } = new();
 
-    /// <summary>Backing field for the four Format radios. Each radio binds one of the IsXxx
+    /// <summary>Backing field for the five Format radios. Each radio binds one of the IsXxx
     /// bool properties; their setters only act on a true (a click that selects) and ignore the
     /// false the group raises on the deselected radio — the enum is the single source of truth.</summary>
     private LoadsFormat Format
@@ -47,6 +47,7 @@ public class LoadsViewModel : ViewModelBase
                 OnPropertyChanged(nameof(IsByCircuit));
                 OnPropertyChanged(nameof(IsByCircuitConstruction));
                 OnPropertyChanged(nameof(IsByRoom));
+                OnPropertyChanged(nameof(IsByRoomConstruction));
                 OnPropertyChanged(nameof(IsExcelByCircuit));
                 System.Windows.Input.CommandManager.InvalidateRequerySuggested();
             }
@@ -69,6 +70,12 @@ public class LoadsViewModel : ViewModelBase
     {
         get => _format == LoadsFormat.ByRoom;
         set { if (value) Format = LoadsFormat.ByRoom; }
+    }
+
+    public bool IsByRoomConstruction
+    {
+        get => _format == LoadsFormat.ByRoomConstruction;
+        set { if (value) Format = LoadsFormat.ByRoomConstruction; }
     }
 
     public bool IsExcelByCircuit
@@ -118,24 +125,26 @@ public class LoadsViewModel : ViewModelBase
         _roomOrder = roomOrder ?? new List<string>();
 
         var settings = DocsSettingsService.Load();
-        // Excel wins, then ByRoom; otherwise the stored page-size flag picks Letter vs Construction.
+        // Excel wins; otherwise LoadsByRoom picks the grouping and the page-size flag picks
+        // Letter vs Construction.
         _format = settings.LoadsExportExcel ? LoadsFormat.ExcelByCircuit
-            : settings.LoadsByRoom ? LoadsFormat.ByRoom
-            : settings.LoadsUseLargeFormat ? LoadsFormat.ByCircuitConstruction
-            : LoadsFormat.ByCircuit;
+            : settings.LoadsByRoom
+                ? (settings.LoadsUseLargeFormat ? LoadsFormat.ByRoomConstruction : LoadsFormat.ByRoom)
+                : (settings.LoadsUseLargeFormat ? LoadsFormat.ByCircuitConstruction : LoadsFormat.ByCircuit);
         OnPropertyChanged(nameof(IsByCircuit));
         OnPropertyChanged(nameof(IsByCircuitConstruction));
         OnPropertyChanged(nameof(IsByRoom));
+        OnPropertyChanged(nameof(IsByRoomConstruction));
         OnPropertyChanged(nameof(IsExcelByCircuit));
     }
 
     public void SaveSettings()
     {
         var settings = DocsSettingsService.Load();
-        // At most one flag is ever written true — the four states map cleanly onto the three
-        // flags (all false = By Circuit), so every radio round-trips on its own.
-        settings.LoadsByRoom = _format == LoadsFormat.ByRoom;
-        settings.LoadsUseLargeFormat = _format == LoadsFormat.ByCircuitConstruction;
+        // The five states map onto the three flags: LoadsByRoom = grouping, LoadsUseLargeFormat =
+        // construction strip, LoadsExportExcel = Excel (written alone). All false = By Circuit.
+        settings.LoadsByRoom = _format == LoadsFormat.ByRoom || _format == LoadsFormat.ByRoomConstruction;
+        settings.LoadsUseLargeFormat = _format == LoadsFormat.ByCircuitConstruction || _format == LoadsFormat.ByRoomConstruction;
         settings.LoadsExportExcel = _format == LoadsFormat.ExcelByCircuit;
         DocsSettingsService.Save(settings);
     }
@@ -165,6 +174,7 @@ public class LoadsViewModel : ViewModelBase
             {
                 LoadsFormat.ExcelByCircuit => $"{ProjectName} Load Schedule.xlsx",
                 LoadsFormat.ByRoom => $"{ProjectName} Load Schedule by Room.pdf",
+                LoadsFormat.ByRoomConstruction => $"{ProjectName} Load Schedule by Room (Construction).pdf",
                 LoadsFormat.ByCircuitConstruction => $"{ProjectName} Load Schedule (Construction).pdf",
                 _ => $"{ProjectName} Load Schedule.pdf",
             }
@@ -184,7 +194,7 @@ public class LoadsViewModel : ViewModelBase
         Progress = 0;
 
         var byCircuitList = GetByCircuitList();
-        var sections = format == LoadsFormat.ByRoom
+        var sections = format == LoadsFormat.ByRoom || format == LoadsFormat.ByRoomConstruction
             ? LoadScheduleSectioner.Section(Circuits.ToList(), _roomOrder)
             : null;
 
@@ -213,6 +223,9 @@ public class LoadsViewModel : ViewModelBase
                         break;
                     case LoadsFormat.ByRoom:
                         LoadsPdfService.GenerateByRoom(sections!, ProjectName, outputPath, settings);
+                        break;
+                    case LoadsFormat.ByRoomConstruction:
+                        LoadsPdfService.GenerateByRoomConstruction(sections!, ProjectName, outputPath, settings);
                         break;
                     case LoadsFormat.ByCircuitConstruction:
                         LoadsPdfService.GenerateByCircuitConstruction(byCircuitList, ProjectName, outputPath, settings);

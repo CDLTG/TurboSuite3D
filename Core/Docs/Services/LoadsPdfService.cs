@@ -58,7 +58,7 @@ public static class LoadsPdfService
     // ── Footer ──
     private const double FooterHeight = 28;
 
-    // ── Construction strip (By Circuit only — 8.5x28.5, mirrors the RPS lookup strip) ──
+    // ── Construction strip (By Circuit and By Room — 8.5x28.5, mirrors the RPS lookup strip) ──
     // A flush field reference, not a branded deliverable: 28.5" tall page, content-fit columns
     // so the strip width follows the data, a one-line title band, condensed rows, and no footer.
     private const double StripPageHeight   = 28.5 * 72;  // 2052 pt
@@ -72,6 +72,17 @@ public static class LoadsPdfService
     private const double StripCellPadding   = 6;
     private const double StripColumnGap     = 12;        // trailing slack past each content-fit column
 
+    // ── Room headers (By Room strip only) ──
+    // A compact row the height of a data row — bold room name left, room total in the Watts column, a darker
+    // rule beneath — rather than the letter export's gray band and box: the strip is utilitarian
+    // (matches the RPS strip's classification headers).
+    private const double StripRoomHeaderHeight = 14;
+    private const double StripRoomGap          = 6;     // blank space between rooms on one strip
+
+    // y where the first row below the title band and column headers starts on every strip.
+    private const double StripBodyTop =
+        StripMargin + StripHeaderHeight + StripHeaderSpacing + StripHeaderRowHeight;
+
     #endregion
 
     private const double ContentWidth = PageWidth - MarginLeft - MarginRight;
@@ -80,6 +91,20 @@ public static class LoadsPdfService
     // Column headers, left-to-right. Index 0 ("Ckt") is centered; the rest are left-aligned.
     private static readonly string[] Headers =
         { "Ckt", "Load", "Dimming", "Fixtures", "Qty", "Supply", "Watts" };
+
+    // Construction-strip columns: (Header, cell selector). Same seven columns as the Letter
+    // exports; all left-aligned on the strip (the RPS reference left-aligns everything, incl. its
+    // number col). Shared by the By-Circuit and By-Room strips.
+    private static readonly (string Header, Func<LoadsCircuitModel, string> Selector)[] StripColumns =
+    {
+        ("Ckt",      c => c.CircuitNumber),
+        ("Load",     c => c.LoadName),
+        ("Dimming",  c => c.DimmingProtocol),
+        ("Fixtures", c => c.FixturesDisplay),
+        ("Qty",      c => c.QuantityDisplay),
+        ("Supply",   c => c.DriverDisplay),
+        ("Watts",    c => c.TotalWattsDisplay),
+    };
 
     // ──────────────────────────────────────────────────────────────────────────────────────
     // By Circuit — a single flat list (unchanged output).
@@ -225,7 +250,8 @@ public static class LoadsPdfService
     // ──────────────────────────────────────────────────────────────────────────────────────
     // By Circuit — construction strip (8.5x28.5). Same flat list and columns as Generate, but a
     // content-fit, condensed, unfooted field-reference layout modeled on RPSLookupPdfService's
-    // large format. Deliberately independent of the Letter path so that shipped output is untouched.
+    // large format. Deliberately independent of the Letter path so that shipped output is untouched;
+    // shares its strip helpers (columns, page, cells) with GenerateByRoomConstruction.
     // ──────────────────────────────────────────────────────────────────────────────────────
     public static void GenerateByCircuitConstruction(
         List<LoadsCircuitModel> circuits,
@@ -239,58 +265,28 @@ public static class LoadsPdfService
         var penRule     = new XPen(XColor.FromGrayScale(0.80), 0.5);
         var altRowBrush = new XSolidBrush(XColor.FromGrayScale(0.95));
 
-        // (Header, cell selector). Same seven columns as the Letter By-Circuit export; all
-        // left-aligned on the strip (the RPS reference left-aligns everything, incl. its number col).
-        var columns = new (string Header, Func<LoadsCircuitModel, string> Selector)[]
-        {
-            ("Ckt",      c => c.CircuitNumber),
-            ("Load",     c => c.LoadName),
-            ("Dimming",  c => c.DimmingProtocol),
-            ("Fixtures", c => c.FixturesDisplay),
-            ("Qty",      c => c.QuantityDisplay),
-            ("Supply",   c => c.DriverDisplay),
-            ("Watts",    c => c.TotalWattsDisplay),
-        };
-
         // ── Content-fit each column (header + every cell), strip width follows ──
-        double[] colW = new double[columns.Length];
+        double[] colW;
         double contentW, titleWidth;
         using (var tempPdf = new PdfDocument())
         {
             var tempPage = tempPdf.AddPage();
             using var tempGfx = XGraphics.FromPdfPage(tempPage);
 
-            for (int c = 0; c < columns.Length; c++)
-            {
-                double maxWidth = tempGfx.MeasureString(columns[c].Header, fontColHead).Width;
-                foreach (var circuit in circuits)
-                {
-                    string value = columns[c].Selector(circuit);
-                    if (string.IsNullOrEmpty(value)) continue;
-                    double w = tempGfx.MeasureString(value, fontCell).Width;
-                    if (w > maxWidth) maxWidth = w;
-                }
-                colW[c] = StripCellPadding + maxWidth + StripColumnGap;
-            }
-
+            colW = MeasureStripColumns(tempGfx, circuits, fontColHead, fontCell);
             titleWidth = tempGfx.MeasureString("LOAD SCHEDULE", fontTitle).Width;
         }
 
         contentW = Math.Max(colW.Sum(), titleWidth);
         double pageW = StripMargin + contentW + StripMargin;
+        double[] colX = StripColumnX(colW);
 
-        double[] colX = new double[columns.Length];
-        colX[0] = StripMargin;
-        for (int i = 1; i < columns.Length; i++)
-            colX[i] = colX[i - 1] + colW[i - 1];
-
-        RenderStrip(circuits, columns, projectName, outputPath,
+        RenderStrip(circuits, projectName, outputPath,
             pageW, contentW, colX, colW, fontTitle, fontColHead, fontCell, penRule, altRowBrush);
     }
 
     private static void RenderStrip(
         List<LoadsCircuitModel> circuits,
-        (string Header, Func<LoadsCircuitModel, string> Selector)[] columns,
         string projectName,
         string outputPath,
         double pageW, double contentW,
@@ -306,24 +302,7 @@ public static class LoadsPdfService
         void StartNewPage()
         {
             gfx?.Dispose();
-            var page = pdf.AddPage();
-            page.Width  = XUnit.FromPoint(pageW);
-            page.Height = XUnit.FromPoint(StripPageHeight);
-            gfx = XGraphics.FromPdfPage(page);
-            y = StripMargin;
-
-            // Title band: plain black title above a thin rule (no logo, no verify note).
-            double ruleY = y + StripHeaderHeight - 2;
-            gfx.DrawString("LOAD SCHEDULE", fontTitle, XBrushes.Black,
-                new XPoint(StripMargin, ruleY - 4));
-            gfx.DrawLine(penRule, StripMargin, ruleY, StripMargin + contentW, ruleY);
-            y += StripHeaderHeight + StripHeaderSpacing;
-
-            // Column headers: plain black, no band.
-            for (int c = 0; c < columns.Length; c++)
-                gfx.DrawString(columns[c].Header, fontColHead, XBrushes.Black,
-                    new XPoint(colX[c] + StripCellPadding, y + StripHeaderRowHeight - 6));
-            y += StripHeaderRowHeight;
+            gfx = NewStripPage(pdf, pageW, contentW, colX, fontTitle, fontColHead, penRule, out y);
         }
 
         StartNewPage();
@@ -354,22 +333,7 @@ public static class LoadsPdfService
             if (!firstRowOnPage)
                 gfx!.DrawLine(penRule, StripMargin, y, StripMargin + contentW, y);
 
-            var circuit = circuits[r];
-            for (int c = 0; c < columns.Length; c++)
-            {
-                string value = columns[c].Selector(circuit);
-                if (string.IsNullOrEmpty(value)) continue;
-
-                // Shrink-to-fit: content-fit widths never clip, but a per-cell guard mirrors RPS.
-                var cellFont = fontCell;
-                double maxCellWidth = colW[c] - StripCellPadding * 2;
-                double textWidth = gfx!.MeasureString(value, cellFont).Width;
-                if (textWidth > maxCellWidth && maxCellWidth > 0)
-                    cellFont = new XFont("Segoe UI", StripFontSize * (maxCellWidth / textWidth));
-
-                gfx!.DrawString(value, cellFont, XBrushes.Black,
-                    new XPoint(colX[c] + StripCellPadding, y + StripRowHeight - 5));
-            }
+            DrawStripCells(gfx!, circuits[r], colX, colW, fontCell, y);
 
             y += StripRowHeight;
             firstRowOnPage = false;
@@ -382,6 +346,234 @@ public static class LoadsPdfService
         // No footer — the strip ships unfooted as a field reference (matches the RPS strip).
         pdf.Save(outputPath);
     }
+
+    // ──────────────────────────────────────────────────────────────────────────────────────
+    // By Room — construction strip (8.5x28.5). The By-Room sections drawn in the By-Circuit
+    // strip's layout: column headers once per strip, each room under a compact header row (name
+    // left, room total in the Watts column, darker rule), shading restarting per room, no boxes, no bookmarks,
+    // no footer. A room never splits across strips unless it is taller than a whole strip; then it
+    // keeps its header with at least one row and continues under a "(continued)" header.
+    // ──────────────────────────────────────────────────────────────────────────────────────
+    public static void GenerateByRoomConstruction(
+        List<LoadSection> sections,
+        string projectName,
+        string outputPath,
+        DocsSettings settings)
+    {
+        var fontTitle    = new XFont("Segoe UI", StripTitleFontSize);
+        var fontColHead  = new XFont("Segoe UI", StripFontSize, XFontStyleEx.Bold);
+        var fontCell     = new XFont("Segoe UI", StripFontSize);
+        var fontRoomHead = new XFont("Segoe UI", StripFontSize, XFontStyleEx.Bold);
+        var penRule      = new XPen(XColor.FromGrayScale(0.80), 0.5);
+        var penRoomRule  = new XPen(XColor.FromGrayScale(0.50), 0.5);
+        var altRowBrush  = new XSolidBrush(XColor.FromGrayScale(0.95));
+
+        double bottom   = StripPageHeight - StripMargin;
+        double capacity = bottom - StripBodyTop;   // body height of one whole strip
+
+        // Only a room taller than a whole strip can split, so only those can ever draw "(continued)".
+        bool CanSplit(LoadSection s) =>
+            StripRoomHeaderHeight + s.Circuits.Count * StripRowHeight > capacity;
+
+        // ── Content-fit: columns over every circuit, then widen for the title and room headers ──
+        var allCircuits = sections.SelectMany(s => s.Circuits).ToList();
+        double[] colW;
+        double contentW;
+        using (var tempPdf = new PdfDocument())
+        {
+            var tempPage = tempPdf.AddPage();
+            using var tempGfx = XGraphics.FromPdfPage(tempPage);
+
+            colW = MeasureStripColumns(tempGfx, allCircuits, fontColHead, fontCell);
+
+            // The room total sits in the Watts column, left-aligned with the row watts, so that
+            // column also fits the (bold) totals; a room name runs across the columns before it,
+            // so an over-long name widens Load (the slack column), pushing Watts right of the name.
+            int watts = StripColumns.Length - 1;
+            foreach (var section in sections)
+            {
+                if (!section.IsNoRoom)
+                {
+                    double totalW = tempGfx.MeasureString(RoomWatts(section), fontRoomHead).Width;
+                    colW[watts] = Math.Max(colW[watts], StripCellPadding + totalW + StripColumnGap);
+                }
+
+                double nameW = tempGfx.MeasureString(RoomLabel(section, CanSplit(section)), fontRoomHead).Width;
+                double before = colW.Take(watts).Sum();
+                double needed = StripCellPadding + nameW + StripColumnGap;
+                if (needed > before)
+                    colW[1] += needed - before;
+            }
+
+            contentW = Math.Max(colW.Sum(), tempGfx.MeasureString("LOAD SCHEDULE", fontTitle).Width);
+        }
+
+        double pageW = StripMargin + contentW + StripMargin;
+        double[] colX = StripColumnX(colW);
+
+        using var pdf = new PdfDocument();
+        pdf.Info.Title = $"{projectName} Load Schedule";
+
+        double y;
+        XGraphics gfx = NewStripPage(pdf, pageW, contentW, colX, fontTitle, fontColHead, penRule, out y);
+        bool stripEmpty = true;   // nothing drawn below the column headers yet
+
+        void NewStrip()
+        {
+            gfx.Dispose();
+            gfx = NewStripPage(pdf, pageW, contentW, colX, fontTitle, fontColHead, penRule, out y);
+            stripEmpty = true;
+        }
+
+        void DrawRoomHeader(LoadSection section, bool continued)
+        {
+            double baseline = y + StripRoomHeaderHeight - 5;
+            gfx.DrawString(RoomLabel(section, continued), fontRoomHead, XBrushes.Black,
+                new XPoint(StripMargin + StripCellPadding, baseline));
+            if (!section.IsNoRoom)
+                gfx.DrawString(RoomWatts(section), fontRoomHead, XBrushes.Black,
+                    new XPoint(colX[StripColumns.Length - 1] + StripCellPadding, baseline));
+            y += StripRoomHeaderHeight;
+            gfx.DrawLine(penRoomRule, StripMargin, y, StripMargin + contentW, y);
+            stripEmpty = false;
+        }
+
+        foreach (var section in sections)
+        {
+            // Keep the whole room on one strip when it can fit on one; a room taller than a strip
+            // only needs its header and first row kept together.
+            double needed = CanSplit(section)
+                ? StripRoomHeaderHeight + StripRowHeight
+                : StripRoomHeaderHeight + section.Circuits.Count * StripRowHeight;
+
+            if (!stripEmpty)
+            {
+                if (y + StripRoomGap + needed > bottom)
+                    NewStrip();
+                else
+                    y += StripRoomGap;
+            }
+
+            DrawRoomHeader(section, continued: false);
+
+            for (int r = 0; r < section.Circuits.Count; r++)
+            {
+                bool firstUnderHeader = r == 0;
+                if (y + StripRowHeight > bottom)
+                {
+                    // Close this strip's segment, then continue the room on a fresh strip.
+                    gfx.DrawLine(penRule, StripMargin, y, StripMargin + contentW, y);
+                    NewStrip();
+                    DrawRoomHeader(section, continued: true);
+                    firstUnderHeader = true;
+                }
+
+                // Shading restarts per room; the separator draws over it, except directly under the
+                // room header, whose own rule is already there.
+                if (r % 2 == 1)
+                    gfx.DrawRectangle(altRowBrush, StripMargin, y, contentW, StripRowHeight);
+                if (!firstUnderHeader)
+                    gfx.DrawLine(penRule, StripMargin, y, StripMargin + contentW, y);
+
+                DrawStripCells(gfx, section.Circuits[r], colX, colW, fontCell, y);
+                y += StripRowHeight;
+            }
+
+            // Close the room.
+            gfx.DrawLine(penRule, StripMargin, y, StripMargin + contentW, y);
+        }
+
+        gfx.Dispose();
+
+        // No footer — the strip ships unfooted as a field reference (matches the By-Circuit strip).
+        pdf.Save(outputPath);
+    }
+
+    // ── Construction-strip helpers (shared by the By-Circuit and By-Room strips) ─────────────
+
+    /// <summary>Content-fit width of each <see cref="StripColumns"/> column: its header and every
+    /// cell, plus padding and trailing gap.</summary>
+    private static double[] MeasureStripColumns(XGraphics gfx, IEnumerable<LoadsCircuitModel> circuits,
+        XFont fontColHead, XFont fontCell)
+    {
+        var colW = new double[StripColumns.Length];
+        for (int c = 0; c < StripColumns.Length; c++)
+        {
+            double maxWidth = gfx.MeasureString(StripColumns[c].Header, fontColHead).Width;
+            foreach (var circuit in circuits)
+            {
+                string value = StripColumns[c].Selector(circuit);
+                if (string.IsNullOrEmpty(value)) continue;
+                double w = gfx.MeasureString(value, fontCell).Width;
+                if (w > maxWidth) maxWidth = w;
+            }
+            colW[c] = StripCellPadding + maxWidth + StripColumnGap;
+        }
+        return colW;
+    }
+
+    private static double[] StripColumnX(double[] colW)
+    {
+        var colX = new double[colW.Length];
+        colX[0] = StripMargin;
+        for (int i = 1; i < colW.Length; i++)
+            colX[i] = colX[i - 1] + colW[i - 1];
+        return colX;
+    }
+
+    /// <summary>Adds a strip page and draws its title band and column headers; <paramref name="y"/>
+    /// comes back at <see cref="StripBodyTop"/>.</summary>
+    private static XGraphics NewStripPage(PdfDocument pdf, double pageW, double contentW, double[] colX,
+        XFont fontTitle, XFont fontColHead, XPen penRule, out double y)
+    {
+        var page = pdf.AddPage();
+        page.Width  = XUnit.FromPoint(pageW);
+        page.Height = XUnit.FromPoint(StripPageHeight);
+        var gfx = XGraphics.FromPdfPage(page);
+        y = StripMargin;
+
+        // Title band: plain black title above a thin rule (no logo, no verify note).
+        double ruleY = y + StripHeaderHeight - 2;
+        gfx.DrawString("LOAD SCHEDULE", fontTitle, XBrushes.Black,
+            new XPoint(StripMargin, ruleY - 4));
+        gfx.DrawLine(penRule, StripMargin, ruleY, StripMargin + contentW, ruleY);
+        y += StripHeaderHeight + StripHeaderSpacing;
+
+        // Column headers: plain black, no band.
+        for (int c = 0; c < StripColumns.Length; c++)
+            gfx.DrawString(StripColumns[c].Header, fontColHead, XBrushes.Black,
+                new XPoint(colX[c] + StripCellPadding, y + StripHeaderRowHeight - 6));
+        y += StripHeaderRowHeight;
+        return gfx;
+    }
+
+    /// <summary>One strip row's seven cells at row top <paramref name="y"/>.</summary>
+    private static void DrawStripCells(XGraphics gfx, LoadsCircuitModel circuit,
+        double[] colX, double[] colW, XFont fontCell, double y)
+    {
+        for (int c = 0; c < StripColumns.Length; c++)
+        {
+            string value = StripColumns[c].Selector(circuit);
+            if (string.IsNullOrEmpty(value)) continue;
+
+            // Shrink-to-fit: content-fit widths never clip, but a per-cell guard mirrors RPS.
+            var cellFont = fontCell;
+            double maxCellWidth = colW[c] - StripCellPadding * 2;
+            double textWidth = gfx.MeasureString(value, cellFont).Width;
+            if (textWidth > maxCellWidth && maxCellWidth > 0)
+                cellFont = new XFont("Segoe UI", StripFontSize * (maxCellWidth / textWidth));
+
+            gfx.DrawString(value, cellFont, XBrushes.Black,
+                new XPoint(colX[c] + StripCellPadding, y + StripRowHeight - 5));
+        }
+    }
+
+    // Room header text, shared by the letter band and the strip header so the two read the same.
+    private static string RoomLabel(LoadSection section, bool continued) =>
+        section.RoomName.ToUpperInvariant() + (continued ? " (continued)" : "");
+
+    private static string RoomWatts(LoadSection section) =>
+        $"{Math.Round(section.Circuits.Sum(c => c.ApparentLoadVA))} W";
 
     // ── Shared rendering helpers ──────────────────────────────────────────────────────────
 
@@ -525,16 +717,14 @@ public static class LoadsPdfService
         gfx.DrawRectangle(new XSolidBrush(XColor.FromGrayScale(0.88)),
             MarginLeft, y, ContentWidth, RoomHeaderHeight);
 
-        string label = section.RoomName.ToUpperInvariant() + (continued ? " (continued)" : "");
         double centerY = y + RoomHeaderHeight / 2;
-        gfx.DrawString(label, fontRoomHeader, XBrushes.Black,
+        gfx.DrawString(RoomLabel(section, continued), fontRoomHeader, XBrushes.Black,
             new XPoint(MarginLeft + ColumnPadding, centerY),
             new XStringFormat { Alignment = XStringAlignment.Near, LineAlignment = XLineAlignment.Center });
 
         if (!section.IsNoRoom)
         {
-            double watts = section.Circuits.Sum(c => c.ApparentLoadVA);
-            gfx.DrawString($"{Math.Round(watts)} W", fontRoomHeader, XBrushes.Black,
+            gfx.DrawString(RoomWatts(section), fontRoomHeader, XBrushes.Black,
                 new XPoint(PageWidth - MarginRight - ColumnPadding, centerY),
                 new XStringFormat { Alignment = XStringAlignment.Far, LineAlignment = XLineAlignment.Center });
         }
