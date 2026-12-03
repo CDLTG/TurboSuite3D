@@ -5,6 +5,9 @@ namespace TurboSuite.Docs.Models;
 
 public class DocsSettings
 {
+    // Company info + branding (LogoFilePath, CompanyAddress/Phone/Email/Website, and the cover's
+    // CoverBranding*Path / ProjectLocation below) are no longer read: they now come from the model's
+    // Project Information parameters (DocsInfoFields). Kept so a rolled-back build still finds them.
     public string LogoFilePath { get; set; } = string.Empty;
     public string CompanyAddress { get; set; } = string.Empty;
     public string CompanyPhone { get; set; } = string.Empty;
@@ -73,7 +76,7 @@ public class DocsSettings
     // Window state
     public int SelectedTabIndex { get; set; }
 
-    // Cover page settings
+    // Cover page settings — no longer read (see the note at the top of the class)
     public string CoverBrandingVerticalPath { get; set; } = string.Empty;
     public string CoverBrandingHorizontalPath { get; set; } = string.Empty;
     public string ProjectLocation { get; set; } = string.Empty;

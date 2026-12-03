@@ -1,8 +1,34 @@
 # TurboDocs
 
-Tabbed document generation utility. Eight output tabs: **Cover** (cover page and general/control notes PDF), **Schedule** (fixture schedule PDF), **Power Supplies** (RPS schedule, switch ID lookup table, and driver breakdown PDF), **Cut Sheets** (spec sheet PDF merging), **Control BOM** (control system bill of materials PDF), **Load Schedule** (electrical circuit load schedule PDF), **Panel Schedule** (dimmer panel breakdown PDF), and **Counts** (fixture-quantity export for quoting). A **Settings** tab configures shared company info and page options.
+Tabbed document generation utility. Eight output tabs: **Cover** (cover page and general/control notes PDF), **Schedule** (fixture schedule PDF), **Power Supplies** (RPS schedule, switch ID lookup table, and driver breakdown PDF), **Cut Sheets** (spec sheet PDF merging), **Control BOM** (control system bill of materials PDF), **Load Schedule** (electrical circuit load schedule PDF), **Panel Schedule** (dimmer panel breakdown PDF), and **Counts** (fixture-quantity export for quoting). The footer's **Docs Info** button slides out a **Docs Information** drawer over the tabs (see below).
 
 Entry `DocsCommand.cs`; PDF/render services in `Shim/Docs/`, pure builders/resolvers and workbook IO in `Core/Docs/Services/` (unit-tested). Font resolution via `Core/Docs/Services/PdfFontResolver.cs` (see Dependencies).
+
+## Docs Information
+
+The **Docs Info** footer button slides a **Docs Information** drawer over the tabs from the left: *what the documents print*. It closes via its ✕, a click on the dimmed tabs, Esc, or the button again; Generate is disabled while it is open. The values are **shared parameters on the model's Project Information element**, carried by the firm template, so each job keeps its own (the old per-user JSON printed the last job's location on the next job's cover). They are not facts about the building — Address/Phone/Email are the firm's, printed in the document footers.
+
+Two sections:
+
+- **Project** — **Name** and **Number** are Revit's own Project Information fields, shown **read-only** (they print on every page; tooltip: edit in Manage › Project Information). **Location** is ours. **Date** defaults to today and is never saved.
+- **Company** — the firm's contact info and branding. Defaults come from the firm template; edit in the drawer only for an intentional per-job change, which affects that project alone (never the template or other jobs). The drawer itself doesn't say so — this is a convention, not a UI hint.
+
+| Parameter | Type | Section | Feeds |
+|-----------|------|---------|-------|
+| `CDL Project Location` | Text | Project | cover page, Counts workbook |
+| `CDL Company Address` | Text | Company | company footer on every PDF |
+| `CDL Company Phone` | Text | Company | company footer |
+| `CDL Company Email` | Text | Company | company footer |
+| `CDL Company Website` | URL | Company | company footer |
+| `CDL Company Logo` | URL | Company | header logo |
+| `CDL Company VBanner` | URL | Company | cover vertical banner |
+| `CDL Company FBanner` | URL | Company | cover footer banner |
+
+All eight are **instance** parameters bound to the Project Information category (names in `ParameterNames`; the field model, grouping, change rule and path normalization are the pure `Core/Docs/Models/DocsInfoFields.cs`, oracle-tested). The URL type only adds Revit's click-to-open "…" button; values are still `String`. Image paths point at the **network share** (each has a **Browse…** button); a value pasted with Explorer's "Copy as path" quotes or as a `file://` URI is reduced to a plain path (`ToImagePath`, applied when the drawer closes). TurboDocs works on the values in that display form (`Normalized`), so opening and closing the drawer never rewrites a template value stored in another spelling — only a real edit is written. Website and the three images show a status — *Not set*, *File not reachable*, or *Not in Project Information*. Notes are styled by meaning: grey italic for an incomplete job (*Not set*, *Not in Project Information*), red only for *File not reachable* (a path that points at nothing). The file check runs on drawer open and after Browse, never per keystroke (a share `File.Exists` can stall).
+
+**Writes.** `DocsInfoParameterService` (`Shim/Docs/Services`) writes only the fields whose trimmed value changed: on drawer close and again on window close (the window's `Closing` handler, so the title-bar ✕ saves too). Each write borrows the `ProjectInformation` element (`WorksharingLease`), sets the fields in one transaction ("TurboDocs: Docs Information", one undo entry) and honors the commit (`CommitGuard`). The write runs from WPF handlers inside the modal `ShowDialog()`, which is still API context (TurboSpike-confirmed, Revit 2026), and `DocsCommand` returns `Succeeded`, which keeps it. Blocked or rolled back → the typed values still print for this session, the footer shows the error, and a failure at window close is reported in a TaskDialog after the window closes.
+
+**Missing parameters.** There is no fallback: a job not started from the current template gets the parameters added by hand (Manage › Project Parameters → add from the shared parameter file → fill values). Until then each missing field is disabled with a "Not in Project Information" note (its tooltip names the parameter to add), nothing is written, and the PDFs print without that info. The values in the old JSON (`DocsSettings.LogoFilePath` etc.) are no longer read or migrated; they stay in the file, untouched, so a rolled-back build still finds them.
 
 ## Schedule Tab
 
@@ -183,7 +209,7 @@ A part with **no URL** (a keypad/repeater `Model` not in the map; a *blank* `Mod
 
 ### Settings
 
-Company info (logo, address, phone, website) is saved to `%APPDATA%\TurboSuite\TurboDocsSettings.json` and reused across all projects. Legacy `TurboCutsSettings.json` files are automatically migrated on first load. The two Package modes persist selection and local-PDF overrides in **separate fields** (`SelectedControlKeys` / `ControlLocalPdfPaths` / `ControlDefaultPdfPaths` vs. the fixture fields), so they never clobber each other; both are written on every save.
+Per-user tab state (selections, local-PDF overrides, page options) is saved to `%APPDATA%\TurboSuite\TurboDocsSettings.json` and reused across all projects; company info no longer lives there (see **Docs Information**). Legacy `TurboCutsSettings.json` files are automatically migrated on first load. The two Package modes persist selection and local-PDF overrides in **separate fields** (`SelectedControlKeys` / `ControlLocalPdfPaths` / `ControlDefaultPdfPaths` vs. the fixture fields), so they never clobber each other; both are written on every save.
 
 ## Control BOM Tab
 
@@ -213,7 +239,7 @@ Notes are read from Revit key schedules: **Notes_General** and **Notes_Controls*
 
 ### Layout
 
-Letter-size PDF. Page 1 is a cover page with project name, location, subtitle, date, project number, and optional branding images (vertical banner top-left, footer banner bottom). Subsequent pages contain numbered notes with word wrapping. Notes pages have a header (project name, subtitle, logo) and footer (company info). The cover page has no header or footer. Project Number is read from Revit's Project Information; Project Location and branding image paths are configured in TurboDocs Settings.
+Letter-size PDF. Page 1 is a cover page with project name, location, subtitle, date, project number, and optional branding images (vertical banner top-left, footer banner bottom). Subsequent pages contain numbered notes with word wrapping. Notes pages have a header (project name, subtitle, logo) and footer (company info). The cover page has no header or footer. Project Number is read from Revit's Project Information; Project Location and the branding images come from the **Docs Information** parameters (see above).
 
 ## Counts Tab
 

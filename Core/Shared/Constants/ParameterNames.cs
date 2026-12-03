@@ -109,4 +109,18 @@ public static class ParameterNames
     public const string CircuitNaming = "Circuit Naming";
     public const string CircuitPrefix = "Circuit Prefix";
     public const string CircuitPrefixSeparator = "Circuit Prefix Separator";
+
+    // TurboDocs "Docs Information" — shared instance parameters on Project Information, carried by the
+    // firm template. What the documents print, not facts about the building.
+    // Project (Text):
+    public const string ProjectLocation = "CDL Project Location";
+    // Company — the firm's contact info and branding; defaults from the template, changed per job only
+    // intentionally (Address/Phone/Email Text; Website/Logo/banners URL):
+    public const string CompanyAddress = "CDL Company Address";
+    public const string CompanyPhone = "CDL Company Phone";
+    public const string CompanyEmail = "CDL Company Email";
+    public const string CompanyWebsite = "CDL Company Website";
+    public const string CompanyLogo = "CDL Company Logo";
+    public const string CompanyVerticalBanner = "CDL Company VBanner";
+    public const string CompanyFooterBanner = "CDL Company FBanner";
 }

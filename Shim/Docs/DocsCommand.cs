@@ -16,8 +16,10 @@ namespace TurboSuite.Docs;
 
 /// <summary>
 /// TurboDocs — opens the tabbed document-generation window (fixture schedule, cut sheets,
-/// control BOM, load/panel schedules, cover/notes). Writes PDFs to user-chosen paths;
-/// does not modify the Revit model.
+/// control BOM, load/panel schedules, cover/notes). Writes PDFs to user-chosen paths. Its only
+/// model write is the eight Docs Information parameters on Project Information, saved from the
+/// modal window via <see cref="DocsInfoParameterService"/>; returning
+/// <c>Result.Succeeded</c> after the window closes is what keeps that write.
 /// </summary>
 [Transaction(TransactionMode.Manual)]
 public class DocsCommand : IExternalCommand
@@ -118,7 +120,10 @@ public class DocsCommand : IExternalCommand
         string projectName = doc.ProjectInformation?.Name ?? "Untitled Project";
         string projectNumber = doc.ProjectInformation?.Number ?? "";
 
-        var viewModel = new DocsViewModel(cutSheetFixtures, rpsCutSheetFixtures, projectName, projectNumber);
+        var docsInfo = DocsInfoParameterService.Read(doc);
+
+        var viewModel = new DocsViewModel(cutSheetFixtures, rpsCutSheetFixtures, projectName, projectNumber,
+            docsInfo, changes => DocsInfoParameterService.Write(doc, changes));
         viewModel.ScheduleVM.LoadFixtures(scheduleFixtures);
         viewModel.PowerSuppliesVM.LoadData(rpsScheduleItems, rpsInstances, rpsBreakdown);
         viewModel.LoadsVM.LoadCircuits(loadsCircuits, loadsRoomOrder);
@@ -152,6 +157,11 @@ public class DocsCommand : IExternalCommand
         var window = new TurboDocsWindow { DataContext = viewModel };
         var helper = new WindowInteropHelper(window) { Owner = commandData.Application.MainWindowHandle };
         window.ShowDialog();
+
+        if (viewModel.CloseOutcome is { IsFailure: true } failed)
+            TaskDialog.Show("TurboDocs",
+                "Docs Information was not saved to the model:\n" + failed.Message +
+                "\n\nReopen TurboDocs to try again.");
 
         return Result.Succeeded;
         }
