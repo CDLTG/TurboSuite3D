@@ -123,4 +123,9 @@ public static class ParameterNames
     public const string CompanyLogo = "CDL Company Logo";
     public const string CompanyVerticalBanner = "CDL Company VBanner";
     public const string CompanyFooterBanner = "CDL Company FBanner";
+    // Counts — the Counts workbook's raster copies of the branding (URL). Separate from the Company images
+    // because those are PDFs (vector, for the PDF documents) and Excel can embed only PNG/JPEG:
+    public const string CountsHeader = "CDL Counts Header";
+    public const string CountsFooter = "CDL Counts Footer";
+    public const string CountsBanner = "CDL Counts Banner";
 }

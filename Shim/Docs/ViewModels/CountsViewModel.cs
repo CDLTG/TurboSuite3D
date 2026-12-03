@@ -21,9 +21,6 @@ public class CountsViewModel : ViewModelBase
     private bool _isUpdateMode;
     private string _repDirectoryPath = string.Empty;
     private string _notifyEmail = string.Empty;
-    private string _headerImagePath = string.Empty;
-    private string _footerImagePath = string.Empty;
-    private string _coverVerticalPath = string.Empty;
 
     public string ProjectName { get; }
     public string ProjectNumber { get; }
@@ -70,9 +67,6 @@ public class CountsViewModel : ViewModelBase
     public RelayCommand GenerateCommand { get; }
     public RelayCommand LegacyCountsCommand { get; }
     public RelayCommand BrowseRepDirectoryCommand { get; }
-    public RelayCommand BrowseHeaderImageCommand { get; }
-    public RelayCommand BrowseFooterImageCommand { get; }
-    public RelayCommand BrowseCoverVerticalCommand { get; }
 
     public string RepDirectoryPath
     {
@@ -86,24 +80,6 @@ public class CountsViewModel : ViewModelBase
         set => SetProperty(ref _notifyEmail, value);
     }
 
-    public string HeaderImagePath
-    {
-        get => _headerImagePath;
-        set => SetProperty(ref _headerImagePath, value);
-    }
-
-    public string FooterImagePath
-    {
-        get => _footerImagePath;
-        set => SetProperty(ref _footerImagePath, value);
-    }
-
-    public string CoverVerticalPath
-    {
-        get => _coverVerticalPath;
-        set => SetProperty(ref _coverVerticalPath, value);
-    }
-
     public CountsViewModel(string projectName, string projectNumber, DocsViewModel parent)
     {
         _parent = parent;
@@ -112,15 +88,9 @@ public class CountsViewModel : ViewModelBase
         var settings = DocsSettingsService.Load();
         _repDirectoryPath = settings.RepDirectoryPath;
         _notifyEmail = settings.CountsNotifyEmail;
-        _headerImagePath = settings.CountsHeaderImagePath;
-        _footerImagePath = settings.CountsFooterImagePath;
-        _coverVerticalPath = settings.CountsCoverVerticalPath;
         GenerateCommand = new RelayCommand(ExecuteGenerate, () => !IsGenerating && _fixtures.Count > 0);
         LegacyCountsCommand = new RelayCommand(ExecuteLegacyCounts, () => !IsGenerating && _fixtures.Count > 0);
         BrowseRepDirectoryCommand = new RelayCommand(ExecuteBrowseRepDirectory);
-        BrowseHeaderImageCommand = new RelayCommand(() => BrowseImage(p => HeaderImagePath = p, HeaderImagePath));
-        BrowseFooterImageCommand = new RelayCommand(() => BrowseImage(p => FooterImagePath = p, FooterImagePath));
-        BrowseCoverVerticalCommand = new RelayCommand(() => BrowseImage(p => CoverVerticalPath = p, CoverVerticalPath));
     }
 
     public void LoadData(List<CountsFixtureModel> fixtures)
@@ -135,23 +105,7 @@ public class CountsViewModel : ViewModelBase
         var settings = DocsSettingsService.Load();
         settings.RepDirectoryPath = _repDirectoryPath;
         settings.CountsNotifyEmail = _notifyEmail;
-        settings.CountsHeaderImagePath = _headerImagePath;
-        settings.CountsFooterImagePath = _footerImagePath;
-        settings.CountsCoverVerticalPath = _coverVerticalPath;
         DocsSettingsService.Save(settings);
-    }
-
-    private static void BrowseImage(Action<string> setter, string current)
-    {
-        var dlg = new OpenFileDialog
-        {
-            Filter = "Image Files|*.png;*.jpg;*.jpeg",
-            Title = "Select Image"
-        };
-        if (!string.IsNullOrWhiteSpace(current) && File.Exists(current))
-            dlg.InitialDirectory = Path.GetDirectoryName(current);
-        if (dlg.ShowDialog() == true)
-            setter(dlg.FileName);
     }
 
     private void ExecuteBrowseRepDirectory()
@@ -239,9 +193,10 @@ public class CountsViewModel : ViewModelBase
             string projNumber = ProjectNumber;
             string projLocation = _parent.ProjectLocation;
             string repDirPath = _repDirectoryPath;
-            string headerImg = _headerImagePath;
-            string footerImg = _footerImagePath;
-            string coverVert = _coverVerticalPath;
+            // Workbook branding comes from the Docs Information drawer (Counts section, PNG/JPEG)
+            string headerImg = _parent.CountsHeaderPath;
+            string footerImg = _parent.CountsFooterPath;
+            string coverVert = _parent.CountsBannerPath;
             DateTime headerDate = _parent.HeaderDate;
 
             StatusText = updateMode ? "Updating workbook..." : "Generating workbook...";

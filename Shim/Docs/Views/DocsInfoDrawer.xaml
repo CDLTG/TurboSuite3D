@@ -27,7 +27,7 @@
             </Style>
             <!-- Notes are styled by what they say, not which field they sit under: grey italic means the
                  job is incomplete ("Not in Project Information", "Not set"); red means a real problem
-                 ("File not reachable"). -->
+                 ("File not reachable", "Must be PNG or JPEG"). -->
             <Style x:Key="NoteBase" TargetType="TextBlock">
                 <Setter Property="Foreground" Value="#888888"/>
                 <Setter Property="FontStyle" Value="Italic"/>
@@ -44,13 +44,18 @@
                     </DataTrigger>
                 </Style.Triggers>
             </Style>
-            <!-- Website / image status line: hidden when empty (= OK); red only when the file is unreachable. -->
+            <!-- Website / image status line: hidden when empty (= OK); red only for a real problem (the file is
+                 unreachable, or a Counts image isn't PNG/JPEG). -->
             <Style x:Key="StatusNote" TargetType="TextBlock" BasedOn="{StaticResource NoteBase}">
                 <Style.Triggers>
                     <Trigger Property="Text" Value="">
                         <Setter Property="Visibility" Value="Collapsed"/>
                     </Trigger>
                     <Trigger Property="Text" Value="{x:Static vm:DocsViewModel.FileNotReachableStatus}">
+                        <Setter Property="Foreground" Value="#B22222"/>
+                        <Setter Property="FontStyle" Value="Normal"/>
+                    </Trigger>
+                    <Trigger Property="Text" Value="{x:Static vm:DocsViewModel.NotPngOrJpegStatus}">
                         <Setter Property="Foreground" Value="#B22222"/>
                         <Setter Property="FontStyle" Value="Normal"/>
                     </Trigger>
@@ -209,6 +214,59 @@
                             <TextBlock Grid.Row="13" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource StatusNote}"
                                        Text="{Binding FooterBannerStatus}"
                                        ToolTip="{Binding FooterBannerParameterName, StringFormat='Parameter: {0}'}"/>
+                        </Grid>
+                    </GroupBox>
+
+                    <!-- Counts: the Counts workbook's branding. PNG/JPEG only (Excel can't embed the Company
+                         PDFs), so it's a separate set; defaults come from the firm template like Company -->
+                    <GroupBox Header="Counts" Margin="0,10,0,0" Style="{StaticResource BoldHeaderGroupBox}">
+                        <Grid Margin="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="70"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+
+                            <TextBlock Grid.Row="0" Text="Header:" Style="{StaticResource FieldLabel}"/>
+                            <TextBox Grid.Row="0" Grid.Column="1" Style="{StaticResource FieldBox}"
+                                     Text="{Binding CountsHeaderPath, UpdateSourceTrigger=PropertyChanged}"
+                                     IsEnabled="{Binding IsCountsHeaderAvailable}"/>
+                            <Button Grid.Row="0" Grid.Column="2" Content="Browse…" Command="{Binding BrowseCountsHeaderCommand}"
+                                    Style="{StaticResource RevitButtonStyle}" Padding="6,0" Width="64" Height="24"
+                                    Margin="4,0,0,4"/>
+                            <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource StatusNote}"
+                                       Text="{Binding CountsHeaderStatus}"
+                                       ToolTip="{Binding CountsHeaderParameterName, StringFormat='Parameter: {0}'}"/>
+
+                            <TextBlock Grid.Row="2" Text="Footer:" Style="{StaticResource FieldLabel}"/>
+                            <TextBox Grid.Row="2" Grid.Column="1" Style="{StaticResource FieldBox}"
+                                     Text="{Binding CountsFooterPath, UpdateSourceTrigger=PropertyChanged}"
+                                     IsEnabled="{Binding IsCountsFooterAvailable}"/>
+                            <Button Grid.Row="2" Grid.Column="2" Content="Browse…" Command="{Binding BrowseCountsFooterCommand}"
+                                    Style="{StaticResource RevitButtonStyle}" Padding="6,0" Width="64" Height="24"
+                                    Margin="4,0,0,4"/>
+                            <TextBlock Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource StatusNote}"
+                                       Text="{Binding CountsFooterStatus}"
+                                       ToolTip="{Binding CountsFooterParameterName, StringFormat='Parameter: {0}'}"/>
+
+                            <TextBlock Grid.Row="4" Text="Banner:" Style="{StaticResource FieldLabel}"/>
+                            <TextBox Grid.Row="4" Grid.Column="1" Style="{StaticResource FieldBox}"
+                                     Text="{Binding CountsBannerPath, UpdateSourceTrigger=PropertyChanged}"
+                                     IsEnabled="{Binding IsCountsBannerAvailable}"/>
+                            <Button Grid.Row="4" Grid.Column="2" Content="Browse…" Command="{Binding BrowseCountsBannerCommand}"
+                                    Style="{StaticResource RevitButtonStyle}" Padding="6,0" Width="64" Height="24"
+                                    Margin="4,0,0,4"/>
+                            <TextBlock Grid.Row="5" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource StatusNote}"
+                                       Text="{Binding CountsBannerStatus}"
+                                       ToolTip="{Binding CountsBannerParameterName, StringFormat='Parameter: {0}'}"/>
                         </Grid>
                     </GroupBox>
                 </StackPanel>

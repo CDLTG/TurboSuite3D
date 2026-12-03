@@ -17,7 +17,7 @@ namespace TurboSuite.Docs;
 /// <summary>
 /// TurboDocs — opens the tabbed document-generation window (fixture schedule, cut sheets,
 /// control BOM, load/panel schedules, cover/notes). Writes PDFs to user-chosen paths. Its only
-/// model write is the eight Docs Information parameters on Project Information, saved from the
+/// model write is the Docs Information parameters on Project Information, saved from the
 /// modal window via <see cref="DocsInfoParameterService"/>; returning
 /// <c>Result.Succeeded</c> after the window closes is what keeps that write.
 /// </summary>

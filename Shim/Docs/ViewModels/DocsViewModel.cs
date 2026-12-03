@@ -24,6 +24,9 @@ public class DocsViewModel : ViewModelBase
     private string _coverBrandingVerticalPath = string.Empty;
     private string _coverBrandingHorizontalPath = string.Empty;
     private string _projectLocation = string.Empty;
+    private string _countsHeaderPath = string.Empty;
+    private string _countsFooterPath = string.Empty;
+    private string _countsBannerPath = string.Empty;
 
     public string ProjectName { get; }
     public string ProjectNumber { get; }
@@ -143,21 +146,45 @@ public class DocsViewModel : ViewModelBase
         set => SetProperty(ref _projectLocation, value);
     }
 
+    // Counts workbook branding (PNG/JPEG): print header/footer on the Quote and Phase sheets; the footer is
+    // also the Cover's bottom banner; the banner floats top-left on the Cover.
+    public string CountsHeaderPath
+    {
+        get => _countsHeaderPath;
+        set { if (SetProperty(ref _countsHeaderPath, value)) BrandingEdited(DocsInfoField.CountsHeader); }
+    }
+
+    public string CountsFooterPath
+    {
+        get => _countsFooterPath;
+        set { if (SetProperty(ref _countsFooterPath, value)) BrandingEdited(DocsInfoField.CountsFooter); }
+    }
+
+    public string CountsBannerPath
+    {
+        get => _countsBannerPath;
+        set { if (SetProperty(ref _countsBannerPath, value)) BrandingEdited(DocsInfoField.CountsBanner); }
+    }
+
     // ── Docs Information: what the documents print, stored as shared parameters on the model's
-    // Project Information element. All eight fields are edited in the drawer and written back by
+    // Project Information element. Every field is edited in the drawer and written back by
     // _writeDocsInfo. Project = Location (Name/Number are Revit's own, shown read-only); Company = the
     // firm's contact info + branding, whose defaults come from the template (a change here is an
-    // intentional per-job override). The values feed the PDFs through the properties above.
+    // intentional per-job override); Counts = the workbook's PNG/JPEG copies of the branding, also from
+    // the template. The values feed the PDFs and the workbook through the properties above.
 
     private readonly Func<IReadOnlyList<DocsInfoChange>, DocsInfoSaveOutcome>? _writeDocsInfo;
     private DocsInfoFields _loadedDocsInfo;
-    // The value each status field (Website, Logo, banners) was last computed for (a share File.Exists can stall,
+    // The value each status field (Website, the images) was last computed for (a share File.Exists can stall,
     // so file checks run only on drawer open and after Browse, never per keystroke).
     private readonly Dictionary<DocsInfoField, string> _statusCheckedFor = new();
     private string _logoStatus = string.Empty;
     private string _websiteStatus = string.Empty;
     private string _verticalBannerStatus = string.Empty;
     private string _footerBannerStatus = string.Empty;
+    private string _countsHeaderStatus = string.Empty;
+    private string _countsFooterStatus = string.Empty;
+    private string _countsBannerStatus = string.Empty;
 
     public bool IsLocationAvailable => _loadedDocsInfo[DocsInfoField.Location].IsPresent;
     public bool IsAddressAvailable => _loadedDocsInfo[DocsInfoField.Address].IsPresent;
@@ -167,6 +194,9 @@ public class DocsViewModel : ViewModelBase
     public bool IsWebsiteAvailable => _loadedDocsInfo[DocsInfoField.Website].IsPresent;
     public bool IsVerticalBannerAvailable => _loadedDocsInfo[DocsInfoField.VerticalBanner].IsPresent;
     public bool IsFooterBannerAvailable => _loadedDocsInfo[DocsInfoField.FooterBanner].IsPresent;
+    public bool IsCountsHeaderAvailable => _loadedDocsInfo[DocsInfoField.CountsHeader].IsPresent;
+    public bool IsCountsFooterAvailable => _loadedDocsInfo[DocsInfoField.CountsFooter].IsPresent;
+    public bool IsCountsBannerAvailable => _loadedDocsInfo[DocsInfoField.CountsBanner].IsPresent;
 
     // Parameter names, for the drawer's tooltips (the visible notes stay short so they fit one line).
     public string LocationParameterName => DocsInfoFields.ParameterName(DocsInfoField.Location);
@@ -177,13 +207,19 @@ public class DocsViewModel : ViewModelBase
     public string WebsiteParameterName => DocsInfoFields.ParameterName(DocsInfoField.Website);
     public string VerticalBannerParameterName => DocsInfoFields.ParameterName(DocsInfoField.VerticalBanner);
     public string FooterBannerParameterName => DocsInfoFields.ParameterName(DocsInfoField.FooterBanner);
+    public string CountsHeaderParameterName => DocsInfoFields.ParameterName(DocsInfoField.CountsHeader);
+    public string CountsFooterParameterName => DocsInfoFields.ParameterName(DocsInfoField.CountsFooter);
+    public string CountsBannerParameterName => DocsInfoFields.ParameterName(DocsInfoField.CountsBanner);
 
-    /// <summary>Website / Logo / banner states: empty = OK, otherwise why the PDFs will go without it.
+    /// <summary>Website / image states: empty = OK, otherwise why the documents will go without it.
     /// File reachability is checked on drawer open and after Browse (a share File.Exists can stall).</summary>
     public string LogoStatus { get => _logoStatus; private set => SetProperty(ref _logoStatus, value); }
     public string WebsiteStatus { get => _websiteStatus; private set => SetProperty(ref _websiteStatus, value); }
     public string VerticalBannerStatus { get => _verticalBannerStatus; private set => SetProperty(ref _verticalBannerStatus, value); }
     public string FooterBannerStatus { get => _footerBannerStatus; private set => SetProperty(ref _footerBannerStatus, value); }
+    public string CountsHeaderStatus { get => _countsHeaderStatus; private set => SetProperty(ref _countsHeaderStatus, value); }
+    public string CountsFooterStatus { get => _countsFooterStatus; private set => SetProperty(ref _countsFooterStatus, value); }
+    public string CountsBannerStatus { get => _countsBannerStatus; private set => SetProperty(ref _countsBannerStatus, value); }
 
     /// <summary>The outcome of the write attempted as the window closed; the command reports a failure
     /// in a TaskDialog once the window is gone.</summary>
@@ -197,6 +233,9 @@ public class DocsViewModel : ViewModelBase
     public RelayCommand BrowseLogoCommand { get; }
     public RelayCommand BrowseVerticalBannerCommand { get; }
     public RelayCommand BrowseFooterBannerCommand { get; }
+    public RelayCommand BrowseCountsHeaderCommand { get; }
+    public RelayCommand BrowseCountsFooterCommand { get; }
+    public RelayCommand BrowseCountsBannerCommand { get; }
 
     public DocsViewModel(List<FixtureSpecModel> cutSheetFixtures, List<FixtureSpecModel> rpsCutSheetFixtures,
         string projectName, string projectNumber, DocsInfoFields docsInfo,
@@ -221,6 +260,9 @@ public class DocsViewModel : ViewModelBase
         _companyWebsite = _loadedDocsInfo[DocsInfoField.Website].Value;
         _coverBrandingVerticalPath = _loadedDocsInfo[DocsInfoField.VerticalBanner].Value;
         _coverBrandingHorizontalPath = _loadedDocsInfo[DocsInfoField.FooterBanner].Value;
+        _countsHeaderPath = _loadedDocsInfo[DocsInfoField.CountsHeader].Value;
+        _countsFooterPath = _loadedDocsInfo[DocsInfoField.CountsFooter].Value;
+        _countsBannerPath = _loadedDocsInfo[DocsInfoField.CountsBanner].Value;
 
         // Combine fixture + RPS cut sheets (fixtures first, then RPS)
         var allCutSheets = new List<FixtureSpecModel>(cutSheetFixtures);
@@ -243,14 +285,23 @@ public class DocsViewModel : ViewModelBase
             else OpenDocsInfo();
         });
         BrowseLogoCommand = new RelayCommand(
-            () => BrowseImage(DocsInfoField.Logo, "Select Company Logo", p => LogoFilePath = p),
+            () => BrowseImage(DocsInfoField.Logo, "Select Company Logo", DocsImageFilter, p => LogoFilePath = p),
             () => IsLogoAvailable);
         BrowseVerticalBannerCommand = new RelayCommand(
-            () => BrowseImage(DocsInfoField.VerticalBanner, "Select Cover Vertical Banner", p => CoverBrandingVerticalPath = p),
+            () => BrowseImage(DocsInfoField.VerticalBanner, "Select Cover Vertical Banner", DocsImageFilter, p => CoverBrandingVerticalPath = p),
             () => IsVerticalBannerAvailable);
         BrowseFooterBannerCommand = new RelayCommand(
-            () => BrowseImage(DocsInfoField.FooterBanner, "Select Cover Footer Banner", p => CoverBrandingHorizontalPath = p),
+            () => BrowseImage(DocsInfoField.FooterBanner, "Select Cover Footer Banner", DocsImageFilter, p => CoverBrandingHorizontalPath = p),
             () => IsFooterBannerAvailable);
+        BrowseCountsHeaderCommand = new RelayCommand(
+            () => BrowseImage(DocsInfoField.CountsHeader, "Select Counts Header Image", RasterImageFilter, p => CountsHeaderPath = p),
+            () => IsCountsHeaderAvailable);
+        BrowseCountsFooterCommand = new RelayCommand(
+            () => BrowseImage(DocsInfoField.CountsFooter, "Select Counts Footer Image", RasterImageFilter, p => CountsFooterPath = p),
+            () => IsCountsFooterAvailable);
+        BrowseCountsBannerCommand = new RelayCommand(
+            () => BrowseImage(DocsInfoField.CountsBanner, "Select Counts Cover Banner", RasterImageFilter, p => CountsBannerPath = p),
+            () => IsCountsBannerAvailable);
         LegacyCountsCommand = new RelayCommand(
             () => CountsVM.LegacyCountsCommand.Execute(null),
             () => CountsVM.LegacyCountsCommand.CanExecute(null));
@@ -423,10 +474,17 @@ public class DocsViewModel : ViewModelBase
     /// incomplete, not broken, and stays grey.</summary>
     public const string FileNotReachableStatus = "File not reachable";
 
-    // The Company fields that show a status line (empty = OK): Website, and the three images.
+    /// <summary>A Counts image that isn't PNG/JPEG: the workbook can't embed it, so the drawer shows it red too.</summary>
+    public const string NotPngOrJpegStatus = "Must be PNG or JPEG";
+
+    private const string DocsImageFilter = "Image Files|*.png;*.jpg;*.jpeg;*.bmp;*.pdf";
+    private const string RasterImageFilter = "PNG or JPEG|*.png;*.jpg;*.jpeg";
+
+    // The fields that show a status line (empty = OK): Website, and every image.
     private static readonly DocsInfoField[] StatusFields =
     {
         DocsInfoField.Website, DocsInfoField.Logo, DocsInfoField.VerticalBanner, DocsInfoField.FooterBanner,
+        DocsInfoField.CountsHeader, DocsInfoField.CountsFooter, DocsInfoField.CountsBanner,
     };
 
     private string BrandingValue(DocsInfoField field) => field switch
@@ -435,6 +493,9 @@ public class DocsViewModel : ViewModelBase
         DocsInfoField.Website => CompanyWebsite,
         DocsInfoField.VerticalBanner => CoverBrandingVerticalPath,
         DocsInfoField.FooterBanner => CoverBrandingHorizontalPath,
+        DocsInfoField.CountsHeader => CountsHeaderPath,
+        DocsInfoField.CountsFooter => CountsFooterPath,
+        DocsInfoField.CountsBanner => CountsBannerPath,
         _ => string.Empty,
     };
 
@@ -446,6 +507,9 @@ public class DocsViewModel : ViewModelBase
             case DocsInfoField.Website: WebsiteStatus = status; break;
             case DocsInfoField.VerticalBanner: VerticalBannerStatus = status; break;
             case DocsInfoField.FooterBanner: FooterBannerStatus = status; break;
+            case DocsInfoField.CountsHeader: CountsHeaderStatus = status; break;
+            case DocsInfoField.CountsFooter: CountsFooterStatus = status; break;
+            case DocsInfoField.CountsBanner: CountsBannerStatus = status; break;
         }
     }
 
@@ -474,11 +538,11 @@ public class DocsViewModel : ViewModelBase
         RefreshBrandingStatus(field, checkFile: false);
     }
 
-    private void BrowseImage(DocsInfoField field, string title, Action<string> apply)
+    private void BrowseImage(DocsInfoField field, string title, string filter, Action<string> apply)
     {
         var dialog = new OpenFileDialog
         {
-            Filter = "Image Files|*.png;*.jpg;*.jpeg;*.bmp;*.pdf",
+            Filter = filter,
             Title = title,
         };
         if (dialog.ShowDialog() != true) return;
@@ -502,13 +566,21 @@ public class DocsViewModel : ViewModelBase
         LogoFilePath = DocsInfoFields.ToImagePath(LogoFilePath);
         CoverBrandingVerticalPath = DocsInfoFields.ToImagePath(CoverBrandingVerticalPath);
         CoverBrandingHorizontalPath = DocsInfoFields.ToImagePath(CoverBrandingHorizontalPath);
+        CountsHeaderPath = DocsInfoFields.ToImagePath(CountsHeaderPath);
+        CountsFooterPath = DocsInfoFields.ToImagePath(CountsFooterPath);
+        CountsBannerPath = DocsInfoFields.ToImagePath(CountsBannerPath);
     }
 
+    // The status that needs no file access: missing parameter, blank, or (Counts) not PNG/JPEG.
     private string TextStatus(DocsInfoField field, string value)
     {
         if (!_loadedDocsInfo[field].IsPresent)
             return "Not in Project Information";
-        return string.IsNullOrWhiteSpace(value) ? "Not set" : string.Empty;
+        if (string.IsNullOrWhiteSpace(value))
+            return "Not set";
+        if (DocsInfoFields.IsRasterImagePath(field) && !DocsInfoFields.IsPngOrJpeg(value))
+            return NotPngOrJpegStatus;
+        return string.Empty;
     }
 
     private string ImageStatus(DocsInfoField field, string path)
@@ -532,6 +604,9 @@ public class DocsViewModel : ViewModelBase
         Put(DocsInfoField.Website, CompanyWebsite);
         Put(DocsInfoField.VerticalBanner, CoverBrandingVerticalPath);
         Put(DocsInfoField.FooterBanner, CoverBrandingHorizontalPath);
+        Put(DocsInfoField.CountsHeader, CountsHeaderPath);
+        Put(DocsInfoField.CountsFooter, CountsFooterPath);
+        Put(DocsInfoField.CountsBanner, CountsBannerPath);
         return current;
     }
 

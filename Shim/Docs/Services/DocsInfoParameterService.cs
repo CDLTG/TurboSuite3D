@@ -7,9 +7,9 @@ using TurboSuite.Shared.Services;
 namespace TurboSuite.Docs.Services;
 
 /// <summary>
-/// Reads and writes TurboDocs' eight Docs Information shared parameters, stored on the model's Project
-/// Information element (see <see cref="DocsInfoFields"/>). All eight are editable; the Company fields
-/// take their defaults from the template and are written only when the designer changes them.
+/// Reads and writes TurboDocs' Docs Information shared parameters, stored on the model's Project
+/// Information element (see <see cref="DocsInfoFields"/>). All are editable; the Company and Counts
+/// fields take their defaults from the template and are written only when the designer changes them.
 ///
 /// <see cref="Write"/> runs from WPF handlers inside TurboDocs' modal <c>ShowDialog()</c>, which is
 /// still API context (TurboSpike-confirmed, Revit 2026): the lease, transaction and commit all

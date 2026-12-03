@@ -118,7 +118,7 @@ TurboSuite expects certain families, parameters, and annotation types to be load
 | `Dimming Protocol` | Lighting Fixture types | Text | TurboZones, TurboDocs, TurboDriver, TurboDMX, TurboDALI |
 | `Control Zone` | Lighting Fixture instances | Text | TurboDMX, TurboDALI |
 | `Data Sheet URL` | Lighting Fixture/Device types | Text (URL) | TurboDocs |
-| `CDL Project Location`, `CDL Company Address`/`Phone`/`Email`/`Website`/`Logo`/`VBanner`/`FBanner` | Project Information | Text / URL | TurboDocs (Docs Information drawer) |
+| `CDL Project Location`, `CDL Company Address`/`Phone`/`Email`/`Website`/`Logo`/`VBanner`/`FBanner`, `CDL Counts Header`/`Footer`/`Banner` | Project Information | Text / URL | TurboDocs (Docs Information drawer) |
 
 ### Tag Families
 

@@ -1,15 +1,17 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using TurboSuite.Shared.Constants;
 
 namespace TurboSuite.Docs.Models;
 
 /// <summary>
-/// The eight fields of TurboDocs' "Docs Information" drawer: what the documents print. They are stored
-/// as shared parameters on Revit's Project Information element, but they are not facts about the
-/// building. <b>Project</b> (Location) is the job's own; <b>Company</b> (contact info and branding) is the
-/// firm's, with defaults from the template and per-job changes made only intentionally. Declared in
-/// drawer order.
+/// The fields of TurboDocs' "Docs Information" drawer: what the documents print. They are stored as
+/// shared parameters on Revit's Project Information element, but they are not facts about the building.
+/// <b>Project</b> (Location) is the job's own; <b>Company</b> (contact info and branding) is the firm's,
+/// with defaults from the template and per-job changes made only intentionally; <b>Counts</b> is the
+/// Counts workbook's raster branding (PNG/JPEG, since Excel can't embed the Company PDFs), also from the
+/// template. Declared in drawer order.
 /// </summary>
 public enum DocsInfoField
 {
@@ -21,6 +23,9 @@ public enum DocsInfoField
     Logo,
     VerticalBanner,
     FooterBanner,
+    CountsHeader,
+    CountsFooter,
+    CountsBanner,
 }
 
 /// <summary>One field as read from the model. <see cref="IsPresent"/> = the parameter exists on Project
@@ -79,7 +84,7 @@ public sealed class DocsInfoSaveOutcome
 }
 
 /// <summary>
-/// A snapshot of the eight Docs Information fields, plus the pure rules around them: how they group,
+/// A snapshot of the Docs Information fields, plus the pure rules around them: how they group,
 /// which parameter backs each, what counts as a change, and how an image value becomes a file path.
 /// </summary>
 public sealed class DocsInfoFields
@@ -95,12 +100,18 @@ public sealed class DocsInfoFields
         DocsInfoField.Logo, DocsInfoField.VerticalBanner, DocsInfoField.FooterBanner,
     };
 
+    public static readonly IReadOnlyList<DocsInfoField> Counts = new[]
+    {
+        DocsInfoField.CountsHeader, DocsInfoField.CountsFooter, DocsInfoField.CountsBanner,
+    };
+
     public static IEnumerable<DocsInfoField> All
     {
         get
         {
             foreach (var f in Project) yield return f;
             foreach (var f in Company) yield return f;
+            foreach (var f in Counts) yield return f;
         }
     }
 
@@ -114,6 +125,9 @@ public sealed class DocsInfoFields
         DocsInfoField.Logo => ParameterNames.CompanyLogo,
         DocsInfoField.VerticalBanner => ParameterNames.CompanyVerticalBanner,
         DocsInfoField.FooterBanner => ParameterNames.CompanyFooterBanner,
+        DocsInfoField.CountsHeader => ParameterNames.CountsHeader,
+        DocsInfoField.CountsFooter => ParameterNames.CountsFooter,
+        DocsInfoField.CountsBanner => ParameterNames.CountsBanner,
         _ => throw new ArgumentOutOfRangeException(nameof(field)),
     };
 
@@ -169,9 +183,28 @@ public sealed class DocsInfoFields
         return changes;
     }
 
-    /// <summary>True for the three Company fields that hold an image path (Logo and the banners).</summary>
+    /// <summary>True for the fields that hold an image path: the Company Logo and banners, and the three
+    /// Counts images.</summary>
     public static bool IsImagePath(DocsInfoField field) =>
-        field is DocsInfoField.Logo or DocsInfoField.VerticalBanner or DocsInfoField.FooterBanner;
+        field is DocsInfoField.Logo or DocsInfoField.VerticalBanner or DocsInfoField.FooterBanner
+            || IsRasterImagePath(field);
+
+    /// <summary>True for the Counts images, which must be PNG or JPEG: the workbook embeds them in Excel,
+    /// which can't take a PDF. (The Company images may be PDFs; the PDF documents draw them as vectors.)</summary>
+    public static bool IsRasterImagePath(DocsInfoField field) => Counts.Contains(field);
+
+    /// <summary>True when <paramref name="path"/> names a PNG or JPEG file, by extension. Compared as text
+    /// (not <c>Path.GetExtension</c>, which throws on .NET Framework for a typed path with invalid characters).</summary>
+    public static bool IsPngOrJpeg(string? path)
+    {
+        string value = ToImagePath(path);
+        int dot = value.LastIndexOf('.');
+        if (dot < 0 || value.IndexOfAny(new[] { '\\', '/' }, dot) >= 0) return false;
+        string ext = value.Substring(dot);
+        return ext.Equals(".png", StringComparison.OrdinalIgnoreCase)
+            || ext.Equals(".jpg", StringComparison.OrdinalIgnoreCase)
+            || ext.Equals(".jpeg", StringComparison.OrdinalIgnoreCase);
+    }
 
     /// <summary>
     /// An image field's value as a file path. The URL-typed parameters may hold a path pasted with Explorer's

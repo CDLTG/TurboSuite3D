@@ -87,7 +87,9 @@ public class DocsSettings
     // Counts tab — optional email address; Generate/Update opens a pre-filled mailto draft to this address
     public string CountsNotifyEmail { get; set; } = string.Empty;
 
-    // Counts tab — header/footer images embedded on Quote and Phase 1/2/3 sheets
+    // Counts tab images — no longer read: they now come from the model's Project Information parameters
+    // (the Docs Information drawer's Counts section). Kept so a rolled-back build still finds them.
+    // Header/footer images embedded on Quote and Phase 1/2/3 sheets
     public string CountsHeaderImagePath { get; set; } = string.Empty;
     public string CountsFooterImagePath { get; set; } = string.Empty;
 

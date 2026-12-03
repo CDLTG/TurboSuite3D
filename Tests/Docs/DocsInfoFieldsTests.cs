@@ -6,9 +6,10 @@ namespace TurboSuite.Tests.Docs
 {
     /// <summary>
     /// Oracle suite for <see cref="DocsInfoFields"/>: what TurboDocs' Docs Information drawer
-    /// writes back to the model (<see cref="DocsInfoFields.Changed"/>), and how a branding URL
+    /// writes back to the model (<see cref="DocsInfoFields.Changed"/>), how a branding URL
     /// parameter becomes an image path (<see cref="DocsInfoFields.ToImagePath"/>,
-    /// <see cref="DocsInfoFields.Normalized"/>).
+    /// <see cref="DocsInfoFields.Normalized"/>), and which Counts paths Excel can embed
+    /// (<see cref="DocsInfoFields.IsPngOrJpeg"/>).
     /// </summary>
     public class DocsInfoFieldsTests
     {
@@ -135,14 +136,57 @@ namespace TurboSuite.Tests.Docs
         }
 
         [Fact]
-        public void ProjectAndCompany_SplitTheEightFields_InDrawerOrder()
+        public void ProjectCompanyAndCounts_SplitTheFields_InDrawerOrder()
         {
             Assert.Empty(DocsInfoFields.Project.Intersect(DocsInfoFields.Company));
-            Assert.Equal(System.Enum.GetValues(typeof(DocsInfoField)).Cast<DocsInfoField>().ToArray(), DocsInfoFields.All.ToArray());
-            Assert.Equal(8, DocsInfoFields.All.Distinct().Count());
-            Assert.Equal(new[] { DocsInfoField.Logo, DocsInfoField.VerticalBanner, DocsInfoField.FooterBanner },
+            Assert.Empty(DocsInfoFields.Project.Intersect(DocsInfoFields.Counts));
+            Assert.Empty(DocsInfoFields.Company.Intersect(DocsInfoFields.Counts));
+            var declared = System.Enum.GetValues(typeof(DocsInfoField)).Cast<DocsInfoField>().ToArray();
+            Assert.Equal(declared, DocsInfoFields.All.ToArray());
+            Assert.Equal(11, DocsInfoFields.All.Distinct().Count());
+            Assert.Equal(11, DocsInfoFields.All.Select(DocsInfoFields.ParameterName).Distinct().Count());
+        }
+
+        [Fact]
+        public void ImageFields_AreTheCompanyImages_PlusCounts_AndOnlyCountsIsRaster()
+        {
+            Assert.Equal(new[]
+                {
+                    DocsInfoField.Logo, DocsInfoField.VerticalBanner, DocsInfoField.FooterBanner,
+                    DocsInfoField.CountsHeader, DocsInfoField.CountsFooter, DocsInfoField.CountsBanner,
+                },
                 DocsInfoFields.All.Where(DocsInfoFields.IsImagePath).ToArray());
-            Assert.Equal(8, DocsInfoFields.All.Select(DocsInfoFields.ParameterName).Distinct().Count());
+            Assert.Equal(DocsInfoFields.Counts.ToArray(),
+                DocsInfoFields.All.Where(DocsInfoFields.IsRasterImagePath).ToArray());
+        }
+
+        [Fact]
+        public void CountsChanges_AreReported()
+        {
+            var loaded = AllPresent();
+            var current = loaded.Clone();
+            current[DocsInfoField.CountsBanner] = new DocsInfoValue(@"\\server\share\banner.png", true);
+
+            var change = Assert.Single(DocsInfoFields.Changed(loaded, current));
+            Assert.Equal(DocsInfoField.CountsBanner, change.Field);
+        }
+
+        [Theory]
+        [InlineData(@"\\server\share\header.png", true)]
+        [InlineData(@"C:\Brand\footer.JPG", true)]
+        [InlineData(@"C:\Brand\footer.jpeg", true)]
+        [InlineData(@"  ""C:\Brand\banner.png""  ", true)]
+        [InlineData("file:///C:/Brand/banner.png", true)]
+        [InlineData(@"C:\Brand\banner.pdf", false)]
+        [InlineData(@"C:\Brand\banner.bmp", false)]
+        [InlineData(@"C:\Brand.png\banner", false)]
+        [InlineData(@"C:\Brand\banner", false)]
+        [InlineData(@"C:\Brand\<bad>|.png", true)]
+        [InlineData("", false)]
+        [InlineData(null, false)]
+        public void IsPngOrJpeg_JudgesTheExtension(string? path, bool expected)
+        {
+            Assert.Equal(expected, DocsInfoFields.IsPngOrJpeg(path));
         }
 
         [Theory]
