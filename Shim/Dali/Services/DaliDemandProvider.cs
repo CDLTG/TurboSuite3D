@@ -20,7 +20,7 @@ namespace TurboSuite.Dali.Services
     /// each loop, and hands the per-loop tallies to the pure <see cref="DaliSolver"/>, which recommends the
     /// LQSE2-1DALUNV-D module count (= loop count) and the QS-link device/leg budget.
     ///
-    /// <b>This reports the job-wide order + link budget, not placement.</b> Which ZONE N panel each module
+    /// <b>This reports the job-wide order + link budget, not placement.</b> Which location's panel each module
     /// sits in is the designer's required per-loop assignment, declared in TurboDALI and fed to the allocator
     /// as a separate <c>daliModulesByZone</c> map. Here we only answer "how many
     /// modules does the job need, and what do they cost the link" — the single BOM/link authority, so the
@@ -66,8 +66,8 @@ namespace TurboSuite.Dali.Services
                     if (totalDaliUnits > 0)
                         return ControlSubsystemDemand.Unsolvable(
                             DaliSolver.SubsystemName,
-                            $"{totalDaliUnits} DALI load"
-                            + (totalDaliUnits == 1 ? "" : "s")
+                            $"{totalDaliUnits} DALI address"
+                            + (totalDaliUnits == 1 ? "" : "es")
                             + " present but no loops declared — declare loops in TurboDALI.");
                     return ControlSubsystemDemand.None(DaliSolver.SubsystemName);
                 }

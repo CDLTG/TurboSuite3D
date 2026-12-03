@@ -6,7 +6,7 @@ namespace TurboSuite.Tests.Docs
     // ─────────────────────────────────────────────────────────────────────────────────────────────
     //  Oracle suite for LoadsDimmingResolver (Core/Docs/Services/LoadsDimmingResolver.cs).
     //
-    //  This is the Load Schedule "Dimming" column, and it answers a PURCHASING question (which wall/
+    //  This is the Zone Schedule "Dimming" column, and it answers a PURCHASING question (which wall/
     //  panel device this load needs), NOT the panel-BOM module question DimmingModuleResolver answers.
     //  The two deliberately diverge on switched circuits — that divergence is what these tests pin.
     //

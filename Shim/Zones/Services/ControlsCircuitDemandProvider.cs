@@ -30,7 +30,7 @@ namespace TurboSuite.Zones.Services
     /// <b>Located vs unlocated mirrors shades.</b> A repeater whose panel name parses to a real
     /// location is sized and placed; one that does not is a warning (dropped from the located path,
     /// which falls back to global pooling), never a link — the same contract <c>ShadeSolver</c> holds
-    /// for a shade with no SHADE panel. The packer applies that filter; this just reports what it reads.
+    /// for a shade with no shade panel. The packer applies that filter; this just reports what it reads.
     /// </summary>
     public sealed class ControlsCircuitDemandProvider
     {

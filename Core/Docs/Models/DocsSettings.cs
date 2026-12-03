@@ -41,11 +41,11 @@ public class DocsSettings
     // Schedule tab — Specification Notes
     public List<string> SpecificationNotes { get; set; } = new();
 
-    // Load Schedule tab settings
+    // Zone Schedule tab settings
     // Superseded by LoadsByRoom below (the column-header sort was removed in favor of a
     // By Circuit / By Room radio). Retained only so old settings files load without loss.
     public string LoadsSelectedSortColumn { get; set; } = "CircuitNumber";
-    // Load Schedule export mode: false = By Circuit (flat list, default), true = By Room (grouped).
+    // Zone Schedule export mode: false = By Zone (flat list, default), true = By Room (grouped).
     public bool LoadsByRoom { get; set; }
     // Page size for either grouping: false = Letter (default), true = 8.5x28.5 construction strip.
     // Both true = By Room (Construction); a build older than that format reads the pair as plain

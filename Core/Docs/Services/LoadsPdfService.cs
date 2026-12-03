@@ -88,22 +88,22 @@ public static class LoadsPdfService
     private const double ContentWidth = PageWidth - MarginLeft - MarginRight;
     private const double UsableBottom = PageHeight - FooterHeight;
 
-    // Column headers, left-to-right. Index 0 ("Ckt") is centered; the rest are left-aligned.
+    // Column headers, left-to-right. Index 0 ("Zone") is centered; the rest are left-aligned.
     private static readonly string[] Headers =
-        { "Ckt", "Load", "Dimming", "Fixtures", "Qty", "Supply", "Watts" };
+        { "Zone", "Description", "Dimming", "Fixtures", "Qty", "Supply", "Watts" };
 
     // Construction-strip columns: (Header, cell selector). Same seven columns as the Letter
     // exports; all left-aligned on the strip (the RPS reference left-aligns everything, incl. its
     // number col). Shared by the By-Circuit and By-Room strips.
     private static readonly (string Header, Func<LoadsCircuitModel, string> Selector)[] StripColumns =
     {
-        ("Ckt",      c => c.CircuitNumber),
-        ("Load",     c => c.LoadName),
-        ("Dimming",  c => c.DimmingProtocol),
-        ("Fixtures", c => c.FixturesDisplay),
-        ("Qty",      c => c.QuantityDisplay),
-        ("Supply",   c => c.DriverDisplay),
-        ("Watts",    c => c.TotalWattsDisplay),
+        ("Zone",        c => c.CircuitNumber),
+        ("Description", c => c.LoadName),
+        ("Dimming",     c => c.DimmingProtocol),
+        ("Fixtures",    c => c.FixturesDisplay),
+        ("Qty",         c => c.QuantityDisplay),
+        ("Supply",      c => c.DriverDisplay),
+        ("Watts",       c => c.TotalWattsDisplay),
     };
 
     // ──────────────────────────────────────────────────────────────────────────────────────
@@ -126,7 +126,7 @@ public static class LoadsPdfService
         XImage? logo = LoadLogo(settings, out MemoryStream? logoStream);
 
         using var pdf = new PdfDocument();
-        pdf.Info.Title = $"{projectName} Load Schedule";
+        pdf.Info.Title = $"{projectName} Zone Schedule";
 
         PdfPage? page = null;
         XGraphics? gfx = null;
@@ -178,7 +178,7 @@ public static class LoadsPdfService
         XImage? logo = LoadLogo(settings, out MemoryStream? logoStream);
 
         using var pdf = new PdfDocument();
-        pdf.Info.Title = $"{projectName} Load Schedule";
+        pdf.Info.Title = $"{projectName} Zone Schedule";
 
         PdfPage? page = null;
         XGraphics? gfx = null;
@@ -274,7 +274,7 @@ public static class LoadsPdfService
             using var tempGfx = XGraphics.FromPdfPage(tempPage);
 
             colW = MeasureStripColumns(tempGfx, circuits, fontColHead, fontCell);
-            titleWidth = tempGfx.MeasureString("LOAD SCHEDULE", fontTitle).Width;
+            titleWidth = tempGfx.MeasureString("ZONE SCHEDULE", fontTitle).Width;
         }
 
         contentW = Math.Max(colW.Sum(), titleWidth);
@@ -294,7 +294,7 @@ public static class LoadsPdfService
         XFont fontTitle, XFont fontColHead, XFont fontCell, XPen penRule, XBrush altRowBrush)
     {
         using var pdf = new PdfDocument();
-        pdf.Info.Title = $"{projectName} Load Schedule";
+        pdf.Info.Title = $"{projectName} Zone Schedule";
 
         XGraphics? gfx = null;
         double y = 0;
@@ -405,14 +405,14 @@ public static class LoadsPdfService
                     colW[1] += needed - before;
             }
 
-            contentW = Math.Max(colW.Sum(), tempGfx.MeasureString("LOAD SCHEDULE", fontTitle).Width);
+            contentW = Math.Max(colW.Sum(), tempGfx.MeasureString("ZONE SCHEDULE", fontTitle).Width);
         }
 
         double pageW = StripMargin + contentW + StripMargin;
         double[] colX = StripColumnX(colW);
 
         using var pdf = new PdfDocument();
-        pdf.Info.Title = $"{projectName} Load Schedule";
+        pdf.Info.Title = $"{projectName} Zone Schedule";
 
         double y;
         XGraphics gfx = NewStripPage(pdf, pageW, contentW, colX, fontTitle, fontColHead, penRule, out y);
@@ -534,7 +534,7 @@ public static class LoadsPdfService
 
         // Title band: plain black title above a thin rule (no logo, no verify note).
         double ruleY = y + StripHeaderHeight - 2;
-        gfx.DrawString("LOAD SCHEDULE", fontTitle, XBrushes.Black,
+        gfx.DrawString("ZONE SCHEDULE", fontTitle, XBrushes.Black,
             new XPoint(StripMargin, ruleY - 4));
         gfx.DrawLine(penRule, StripMargin, ruleY, StripMargin + contentW, ruleY);
         y += StripHeaderHeight + StripHeaderSpacing;
@@ -665,7 +665,7 @@ public static class LoadsPdfService
 
         gfx.DrawString(projectName, fontHeaderProject, XBrushes.Black,
             new XPoint(MarginLeft, y + HeaderProjectFontSize));
-        gfx.DrawString("LOAD SCHEDULE", fontHeaderSubtitle, XBrushes.Black,
+        gfx.DrawString("ZONE SCHEDULE", fontHeaderSubtitle, XBrushes.Black,
             new XPoint(MarginLeft, y + HeaderProjectFontSize + HeaderSubtitleFontSize + 3));
 
         if (logo != null)
@@ -684,7 +684,7 @@ public static class LoadsPdfService
 
         double noteY = y + HeaderProjectFontSize + HeaderSubtitleFontSize + 16;
         gfx.DrawString(
-            "Note: Verify load schedule with official control system documentation.",
+            "Note: Verify zone schedule with official control system documentation.",
             fontHeaderNote, brushHeaderNote, new XPoint(MarginLeft, noteY));
 
         y += HeaderHeight + HeaderSpacing;

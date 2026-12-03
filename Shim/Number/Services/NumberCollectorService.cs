@@ -39,7 +39,7 @@ namespace TurboSuite.Number.Services
         /// they share a circuit-number string, false red duplicate flags):
         /// <list type="bullet">
         /// <item>Panel <b>Feed Through Lugs</b> — a panel artifact, never a designed circuit (same
-        /// drop the Load Schedule makes in <c>LoadsCollectorService</c>).</item>
+        /// drop the Zone Schedule makes in <c>LoadsCollectorService</c>).</item>
         /// <item><b>Switched</b> circuits — TurboWire local switch legs, &lt;unnamed&gt; by design.</item>
         /// <item><b>DMX / DALI</b> zone circuits — owned by the control subsystem, unpaneled by design;
         /// detected by any member fixture's <c>Dimming Protocol</c>.</item>

@@ -397,7 +397,7 @@ namespace TurboSuite.Tests.Zones
         /// an unlocated shade is dropped from the per-location panel count. The gap surfaces as a
         /// design-surface warning counting the keypads that aren't sizing a CC-A link: the global
         /// connector-wireless count less the per-location assigned sum. The wireless analog of
-        /// ShadeSolver's "N motors not assigned to a SHADE panel".</summary>
+        /// ShadeSolver's "N motors not on a shade panel".</summary>
         [Fact]
         public void UnassignedWirelessKeypadsWarnOnTheDesignSurface()
         {
@@ -945,12 +945,12 @@ namespace TurboSuite.Tests.Zones
                 {
                     new DemandPart("LQSE-4DALI", 2, DemandMount.DinSlot, "DALI Module")
                 },
-                diagnostic: "loop \"Lobby\" (72) over 64 loads/bus — split it into more loops.");
+                diagnostic: "loop \"Lobby\" (72) over 64 addresses/bus — split it into more loops.");
 
             var bom = Build(OnePanel(), Lutron, With(demand, BomAudience.DesignSurface));
 
             var warning = Assert.Single(Section(bom, "Modules"), i => i.IsWarning);
-            Assert.Contains("over 64 loads/bus", warning.Description);
+            Assert.Contains("over 64 addresses/bus", warning.Description);
             Assert.DoesNotContain(Section(bom, "Accessories"), i => i.IsWarning);
         }
 

@@ -43,8 +43,8 @@ namespace TurboSuite.Zones.Services
             if (locations == null || locations.Count == 0)
                 return ControlSubsystemDemand.None(SubsystemName);
 
-            // Split by whether the shade location resolves to a real location number (SHADE 1 → 1, the
-            // same parse the panel breakdown groups by). Shades with no SHADE N panel can't be assigned a
+            // Split by whether the shade location resolves to a real location number ("1-D" → 1, the
+            // same parse the panel breakdown groups by). Shades not on a shade panel can't be assigned a
             // panel at a location that doesn't exist, so they are NOT counted — they surface as a BOM
             // warning instead, and are likewise dropped from the panel-breakdown display.
             int assignedShades = 0, unassignedShades = 0, recommendedPanels = 0;
@@ -85,8 +85,8 @@ namespace TurboSuite.Zones.Services
                 return ControlSubsystemDemand.None(SubsystemName);
 
             string? diagnostic = unassignedShades == 0 ? null
-                : $"{unassignedShades} motor{(unassignedShades == 1 ? "" : "s")} not assigned to a " +
-                  "SHADE panel — assign to count panels.";
+                : $"{unassignedShades} motor{(unassignedShades == 1 ? "" : "s")} not on a shade panel — " +
+                  "assign one to count panels.";
 
             // Nothing assignable — warning only, no QSPS-10PNL to order.
             if (recommendedPanels == 0)

@@ -51,7 +51,7 @@ namespace TurboSuite.Zones.Services
         }
 
         /// <summary>
-        /// Groups circuits by zone (ZONE N panels), recommends the minimum number of
+        /// Groups circuits by location (the number in a "1-A" panel name), recommends the minimum number of
         /// real panels per zone, and distributes modules across them.
         /// Circuits on "DUMMY" panels are excluded. Circuits without a panel are unassigned.
         /// </summary>
@@ -61,7 +61,7 @@ namespace TurboSuite.Zones.Services
         /// then surfaces, which is the safe direction.
         /// </param>
         /// <param name="daliModulesByZone">
-        /// DALI DIN modules to place, keyed by the ZONE N the designer assigned each loop to (the tab's
+        /// DALI DIN modules to place, keyed by the location the designer assigned each loop to (the tab's
         /// required assignment). Each entry is a slot-occupying, bus-labeled module appended after the
         /// dimming modules in that zone's panels; it counts toward panel capacity and the panel-count
         /// recommendation, but is ordered and link-budgeted by the job-wide DALI demand, not here (so it is
@@ -89,7 +89,7 @@ namespace TurboSuite.Zones.Services
             // Two inputs, one fill computation. The visualizer path passes tallies (counts only) and draws
             // count tiles; the schedule path passes the shade CIRCUITS and prints a row per output. When
             // circuits are supplied the fills derive from the row counts, so rows == tiles == BOM by
-            // construction; a shade with no SHADE N panel can't be placed and surfaces as a shade BOM warning
+            // construction; a shade not on a shade panel can't be placed and surfaces as a shade BOM warning
             // (ShadeSolver), never a phantom "(unassigned)" column here.
             var shadeFillsByZone = new Dictionary<int, IReadOnlyList<int>>();
             var shadeRowsByZone = new Dictionary<int, List<ShadeOutputRow>>();

@@ -11,7 +11,7 @@ public class LoadsCircuitModel
     public string CircuitNumber
     {
         get => _circuitNumber;
-        set => _circuitNumber = string.Equals(value, "<unnamed>", StringComparison.OrdinalIgnoreCase) ? "<...>" : value;
+        set => _circuitNumber = ZoneNumberText.Display(value);
     }
     public string LoadName { get; set; } = string.Empty;
     /// <summary>The circuit's resolved room, stamped by the collector (override → first

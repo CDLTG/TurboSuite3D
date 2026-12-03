@@ -12,7 +12,7 @@ using TurboSuite.Shared.ViewModels;
 
 namespace TurboSuite.Docs.ViewModels;
 
-/// <summary>The five mutually-exclusive Load Schedule outputs, one radio group. The tab always
+/// <summary>The five mutually-exclusive Zone Schedule outputs, one radio group. The tab always
 /// produces exactly one document, so page size stays folded into the single Format choice rather
 /// than a separate Page Size row (contrast the Power Supplies tab, whose checkboxes merge several
 /// outputs into one PDF and where Large applies to all of them). <see cref="ExcelByCircuit"/> is
@@ -172,11 +172,11 @@ public class LoadsViewModel : ViewModelBase
             Filter = isExcel ? "Excel Files|*.xlsx" : "PDF Files|*.pdf",
             FileName = format switch
             {
-                LoadsFormat.ExcelByCircuit => $"{ProjectName} Load Schedule.xlsx",
-                LoadsFormat.ByRoom => $"{ProjectName} Load Schedule by Room.pdf",
-                LoadsFormat.ByRoomConstruction => $"{ProjectName} Load Schedule by Room (Construction).pdf",
-                LoadsFormat.ByCircuitConstruction => $"{ProjectName} Load Schedule (Construction).pdf",
-                _ => $"{ProjectName} Load Schedule.pdf",
+                LoadsFormat.ExcelByCircuit => $"{ProjectName} Zone Schedule.xlsx",
+                LoadsFormat.ByRoom => $"{ProjectName} Zone Schedule by Room.pdf",
+                LoadsFormat.ByRoomConstruction => $"{ProjectName} Zone Schedule by Room (Construction).pdf",
+                LoadsFormat.ByCircuitConstruction => $"{ProjectName} Zone Schedule (Construction).pdf",
+                _ => $"{ProjectName} Zone Schedule.pdf",
             }
         };
         if (saveDialog.ShowDialog() != true) return;
@@ -200,7 +200,7 @@ public class LoadsViewModel : ViewModelBase
 
         try
         {
-            StatusText = "Generating load schedule...";
+            StatusText = "Generating zone schedule...";
             Progress = 50;
 
             string outputPath = saveDialog.FileName;

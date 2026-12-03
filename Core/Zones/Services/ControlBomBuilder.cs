@@ -287,7 +287,7 @@ namespace TurboSuite.Zones.Services
             // readable location) are dropped from the located Clear Connect sizing — correct, the same
             // way an unlocated shade is dropped from the per-location panel count. Surface the gap as a
             // design warning so the designer knows those keypads aren't sizing a CC-A link yet. The
-            // wireless analog of ShadeSolver's "N motors not assigned to a SHADE panel"; device-count
+            // wireless analog of ShadeSolver's "N motors not on a shade panel"; device-count
             // grain on both sides (a two-gang keypad is two devices), so the delta matches the sizing.
             // Design surface only and quantity-0, the same shape every other diagnostic line uses.
             if (extras.Audience == BomAudience.DesignSurface)

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 namespace TurboSuite.Docs.Models;
 
 /// <summary>
-/// One room section of the By-Room Load Schedule: a header room name and the circuits filed under
+/// One room section of the By-Room Zone Schedule: a header room name and the circuits filed under
 /// it, already sorted for display. <see cref="IsNoRoom"/> marks the trailing catch-all section
 /// (device-only circuits, coverage gaps) whose header prints no wattage summary.
 /// </summary>

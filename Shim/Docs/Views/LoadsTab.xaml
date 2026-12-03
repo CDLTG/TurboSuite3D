@@ -29,10 +29,10 @@
         <!-- Export format -->
         <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="12,0,12,8">
             <TextBlock Text="Format:" VerticalAlignment="Center" Margin="0,0,10,0" FontWeight="SemiBold"/>
-            <RadioButton x:Name="ByCircuitRadio" Content="By Circuit" GroupName="LoadsFormat"
+            <RadioButton x:Name="ByCircuitRadio" Content="By Zone" GroupName="LoadsFormat"
                          IsChecked="{Binding IsByCircuit}"
                          Margin="0,0,20,0" VerticalContentAlignment="Center"/>
-            <RadioButton Content="By Circuit (Construction)" GroupName="LoadsFormat"
+            <RadioButton Content="By Zone (Construction)" GroupName="LoadsFormat"
                          IsChecked="{Binding IsByCircuitConstruction}"
                          Margin="0,0,20,0" VerticalContentAlignment="Center"/>
             <RadioButton Content="By Room" GroupName="LoadsFormat"
@@ -41,13 +41,13 @@
             <RadioButton Content="By Room (Construction)" GroupName="LoadsFormat"
                          IsChecked="{Binding IsByRoomConstruction}"
                          Margin="0,0,20,0" VerticalContentAlignment="Center"/>
-            <RadioButton Content="Excel (By Circuit)" GroupName="LoadsFormat"
+            <RadioButton Content="Excel (By Zone)" GroupName="LoadsFormat"
                          IsChecked="{Binding IsExcelByCircuit}"
                          VerticalContentAlignment="Center"/>
         </StackPanel>
 
         <!-- Circuits -->
-        <GroupBox Header="Circuits" Margin="6,0,6,0" Style="{StaticResource BoldHeaderGroupBox}">
+        <GroupBox Header="Zones" Margin="6,0,6,0" Style="{StaticResource BoldHeaderGroupBox}">
             <DockPanel Margin="8">
                 <DataGrid ItemsSource="{Binding Circuits}"
                           AutoGenerateColumns="False"
@@ -64,8 +64,8 @@
                     <!-- Mirrors the export's seven columns (LoadsPdfService.Headers / LoadsWorkbookService)
                          so the grid is a true preview; keep the three in step. -->
                     <DataGrid.Columns>
-                        <DataGridTextColumn Header="Ckt" Binding="{Binding CircuitNumber}" Width="Auto" MinWidth="50"/>
-                        <DataGridTextColumn Header="Load" Binding="{Binding LoadName}" Width="*" MinWidth="120"/>
+                        <DataGridTextColumn Header="Zone" Binding="{Binding CircuitNumber}" Width="Auto" MinWidth="50"/>
+                        <DataGridTextColumn Header="Description" Binding="{Binding LoadName}" Width="*" MinWidth="120"/>
                         <DataGridTextColumn Header="Dimming" Binding="{Binding DimmingProtocol}" Width="Auto" MinWidth="60"/>
                         <DataGridTextColumn Header="Fixtures" Binding="{Binding FixturesDisplay}" Width="Auto" MinWidth="60"/>
                         <DataGridTextColumn Header="Qty" Binding="{Binding QuantityDisplay}" Width="Auto" MinWidth="40"/>

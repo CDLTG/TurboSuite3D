@@ -12,7 +12,7 @@ namespace TurboSuite.Shared.Services;
 /// <list type="bullet">
 ///   <item><c>ZonesCollectorService</c> drops shade circuits so their motors don't become a spurious
 ///   lighting zone; <c>ShadeCircuitCollectorService</c> / <c>ShadeDemandProvider</c> pick them up.</item>
-///   <item><c>LoadsCollectorService</c> (TurboDocs Load Schedule) drops them — shades aren't a designed
+///   <item><c>LoadsCollectorService</c> (TurboDocs Zone Schedule) drops them — shades aren't a designed
 ///   electrical load and carry no accurate wattage, so they don't belong on a load schedule. They
 ///   remain on the Panel Schedule, where every breaker is listed.</item>
 ///   <item>TurboWire routes them with the shade-specific wiring path.</item>

@@ -202,7 +202,7 @@ namespace TurboSuite.Dali.ViewModels
 
     /// <summary>
     /// A designer-declared DALI loop as an editable row: a name, the Control Zones grouped onto its one DALI
-    /// bus, and the required ZONE N its <c>LQSE2-1DALUNV-D</c> module is placed in. Deliberately flat — no
+    /// bus, and the required location its <c>LQSE2-1DALUNV-D</c> module is placed in. Deliberately flat — no
     /// nested cluster sub-builder like the DMX loop row — because this tab is a transitional home and the
     /// solve/one-line surface belongs to a future TurboDALI.
     ///

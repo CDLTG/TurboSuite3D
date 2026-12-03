@@ -6,7 +6,7 @@ using TurboSuite.Zones.Services;
 namespace TurboSuite.Docs.Services;
 
 /// <summary>
-/// The Load Schedule "Dimming" column value for one circuit.
+/// The Zone Schedule "Dimming" column value for one circuit.
 ///
 /// This answers a <b>purchasing</b> question — what control device does this load need? — which
 /// is NOT the same question <see cref="DimmingModuleResolver"/> answers (which control module the

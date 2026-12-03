@@ -15,7 +15,7 @@ namespace TurboSuite.Dali.ViewModels
 {
     /// <summary>
     /// TurboDALI's loop-declaration surface: declare DALI loops (named groupings of Control Zone values) and
-    /// give each the required <b>ZONE N</b> its <c>LQSE2-1DALUNV-D</c> module is placed in. This VM does the
+    /// give each the required <b>location</b> its <c>LQSE2-1DALUNV-D</c> module is placed in. This VM does the
     /// declare/group/assign/warn/persist half; the addressing + numbering lock live on the
     /// <c>DaliMainViewModel</c> that wraps it.
     ///
@@ -138,10 +138,10 @@ namespace TurboSuite.Dali.ViewModels
         /// <summary>Total DALI-addressable loads across all declared loops.</summary>
         public int TotalLoads => Loops.Sum(l => l.LoadCount);
 
-        /// <summary>The window-header roll-up, e.g. "3 loops · 41 loads · 3 modules".</summary>
+        /// <summary>The window-header roll-up, e.g. "3 loops · 41 addresses · 3 modules".</summary>
         public string SummaryText =>
             $"{LoopCount} loop{(LoopCount == 1 ? "" : "s")} · "
-            + $"{TotalLoads} load{(TotalLoads == 1 ? "" : "s")} · "
+            + $"{TotalLoads} address{(TotalLoads == 1 ? "" : "es")} · "
             + $"{LoopCount} module{(LoopCount == 1 ? "" : "s")}";
 
         private int _unassignedLoopCount;
@@ -159,7 +159,7 @@ namespace TurboSuite.Dali.ViewModels
 
         public string UnassignedLoopMessage =>
             $"{_unassignedLoopCount} DALI loop" + (_unassignedLoopCount == 1 ? " is" : "s are")
-            + " unassigned — ordered on the BOM, but not placed in any panel. Assign a ZONE to each.";
+            + " unassigned — ordered on the BOM, but not placed in any panel. Assign a location to each.";
 
         private string _overCapMessage = "";
         public string OverCapMessage
@@ -349,7 +349,7 @@ namespace TurboSuite.Dali.ViewModels
             OverCapMessage = overCap.Count == 0
                 ? ""
                 : $"{overCap.Count} DALI loop" + (overCap.Count == 1 ? "" : "s")
-                  + $" exceed {DaliLoopRowViewModel.MaxLoadsPerBus} loads on one bus — "
+                  + $" exceed {DaliLoopRowViewModel.MaxLoadsPerBus} addresses on one bus — "
                   + string.Join("; ", overCap) + " — split into more loops.";
 
             OnPropertyChanged(nameof(HasDaliHardware));

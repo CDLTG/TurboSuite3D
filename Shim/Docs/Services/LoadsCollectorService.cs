@@ -37,7 +37,7 @@ public static class LoadsCollectorService
 
                 // Shade circuits are modeled only to carry a control circuit + BOM — they are not a
                 // designed electrical load and have no accurate wattage, so they don't belong on the
-                // Load Schedule. They remain on the Panel Schedule, where every breaker is listed.
+                // Zone Schedule. They remain on the Panel Schedule, where every breaker is listed.
                 // Same drop TurboZones' lighting collector makes (ZonesCollectorService).
                 if (ShadeCircuitClassifier.IsShadeCircuit(circuit)) continue;
 

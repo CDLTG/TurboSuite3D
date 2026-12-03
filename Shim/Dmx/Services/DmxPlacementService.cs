@@ -34,7 +34,7 @@ namespace TurboSuite.Dmx.Services
     /// After placement, a circuiting pass creates one <c>&lt;unnamed&gt;</c> (unpaneled) power circuit per
     /// <b>Control Zone</b> — all the zone's DMX fixtures + all its decoders + all its drivers — because a
     /// Control Zone is one control behaviour = one address = one load (a zone's several decoders are power
-    /// subdivision under that one address, not separate loads). So the Load Schedule sees one row per zone with
+    /// subdivision under that one address, not separate loads). So the Zone Schedule sees one row per zone with
     /// the zone's tape load, and TurboZones assigns one Load Name per zone. It reconciles the whole system (tear
     /// down changed/orphaned circuits, then create), preserving Load Names across a rebuild. Each loop places in
     /// its own transaction, committed before the next pick (you can't pick inside an open transaction). Escape

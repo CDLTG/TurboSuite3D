@@ -7,7 +7,7 @@ namespace TurboSuite.Dmx.Helpers;
 /// Swallows the "Total Connected Apparent Power for Circuit &lt;unnamed&gt; is exceeding 80% of the
 /// defined rating (20 A)" warning that Revit raises when TurboDMX packs a whole Control Zone's tape
 /// onto its one <c>&lt;unnamed&gt;</c> power circuit. That over-amp is expected here — a DMX zone
-/// circuit exists only to total the zone's load for the Load Schedule and let TurboZones name it, it
+/// circuit exists only to total the zone's load for the Zone Schedule and let TurboZones name it, it
 /// is never wired to a 20 A breaker — so the warning is pure noise on every Place. Scoped to the DMX
 /// zone-circuit create transaction alone (passed into <see cref="TurboSuite.Shared.Services.CircuitService.CreateCircuit"/>
 /// only by <c>DmxPlacementService.CircuitZones</c>); TurboWire / TurboDriver still surface it normally.

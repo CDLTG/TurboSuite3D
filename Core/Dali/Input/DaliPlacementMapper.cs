@@ -7,7 +7,7 @@ namespace TurboSuite.Dali.Input
 {
     /// <summary>
     /// The persisted DALI loops → panel-placement mapping. Turns each declared loop's required
-    /// ZONE N assignment into the <c>zone → DaliPanelModule[]</c> map that
+    /// location assignment into the <c>zone → DaliPanelModule[]</c> map that
     /// <see cref="TurboSuite.Zones.Services.PanelAllocationService.BuildPanelBreakdown"/> consumes, plus the
     /// set of loops that carry loads but were never assigned a zone (the "not placed" warning).
     ///
@@ -69,11 +69,11 @@ namespace TurboSuite.Dali.Input
             Unassigned = unassigned;
         }
 
-        /// <summary>Placed modules keyed by the ZONE N the designer assigned their loop to — the map
+        /// <summary>Placed modules keyed by the location the designer assigned their loop to — the map
         /// <see cref="TurboSuite.Zones.Services.PanelAllocationService.BuildPanelBreakdown"/> takes.</summary>
         public IReadOnlyDictionary<int, IReadOnlyList<DaliPanelModule>> ByZone { get; }
 
-        /// <summary>Loops with loads but no ZONE N — still ordered, never placed. Non-empty ⇒ the tab shows
+        /// <summary>Loops with loads but no location — still ordered, never placed. Non-empty ⇒ the tab shows
         /// "N DALI loops unassigned — modules not placed".</summary>
         public IReadOnlyList<DaliPanelModule> Unassigned { get; }
     }

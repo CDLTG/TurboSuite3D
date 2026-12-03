@@ -8,7 +8,7 @@ namespace TurboSuite.Tests.Docs
 {
     /// <summary>
     /// Oracle suite for <see cref="LoadScheduleSectioner.Section"/>: the pure grouping behind the
-    /// By-Room Load Schedule. Ordered rooms first (in Room Order), then resolved-but-unordered
+    /// By-Room Zone Schedule. Ordered rooms first (in Room Order), then resolved-but-unordered
     /// rooms alpha, then a single trailing "(No Room)"; within every section, natural circuit sort.
     /// </summary>
     public class LoadScheduleSectionerTests

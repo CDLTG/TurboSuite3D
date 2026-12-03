@@ -8,7 +8,7 @@ namespace TurboSuite.Tests.Dali
 {
     /// <summary>
     /// Oracles for <see cref="DaliPlacementMapper"/> — the persisted-loops → panel-placement boundary.
-    /// Pins the placement/order split: an assigned loop lands in its ZONE N with a load count
+    /// Pins the placement/order split: an assigned loop lands in its location with a load count
     /// summed over its zones, an unassigned loop (AssignedLocation 0) is warned-not-placed, and a zero-load loop
     /// is dropped from both (it orders no module, so there is nothing to place or warn). Reconciliation is
     /// the same shared pass DaliStateMapper runs, so the load-affecting rules (renamed zone dropped,

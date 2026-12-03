@@ -7,7 +7,7 @@ using TurboSuite.Shared.Helpers;
 namespace TurboSuite.Docs.Services;
 
 /// <summary>
-/// Pure grouping of Load Schedule circuits into room sections for the By-Room export. Revit-free
+/// Pure grouping of Zone Schedule circuits into room sections for the By-Room export. Revit-free
 /// and oracle-tested; the shim stamps each circuit's <see cref="LoadsCircuitModel.RoomName"/> and
 /// loads the project-wide Room Order, then hands both here.
 ///

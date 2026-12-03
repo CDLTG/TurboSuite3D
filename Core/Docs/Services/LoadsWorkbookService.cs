@@ -10,7 +10,7 @@ using TurboSuite.Docs.Models;
 namespace TurboSuite.Docs.Services;
 
 /// <summary>
-/// Excel export of the By-Circuit Load Schedule: one flat sheet, the same seven columns as the
+/// Excel export of the By-Circuit Zone Schedule: one flat sheet, the same seven columns as the
 /// letter PDF (<see cref="LoadsPdfService"/>), rows in the order the caller passes (the VM's
 /// By-Circuit sort). A working table rather than a branded deliverable — no logo, footer, or title
 /// block — so a bold frozen header row with an autofilter sits directly over the data.
@@ -31,11 +31,11 @@ namespace TurboSuite.Docs.Services;
 /// </summary>
 public static class LoadsWorkbookService
 {
-    private const string SheetName = "Load Schedule";
+    private const string SheetName = "Zone Schedule";
 
     // Mirrors LoadsPdfService.Headers so the workbook and the PDF read the same.
     private static readonly string[] Headers =
-        { "Ckt", "Load", "Dimming", "Fixtures", "Qty", "Supply", "Watts" };
+        { "Zone", "Description", "Dimming", "Fixtures", "Qty", "Supply", "Watts" };
 
     private const int ColCircuit = 1;
     private const int ColQty = 5;
@@ -101,7 +101,7 @@ public static class LoadsWorkbookService
     internal static XLWorkbook Build(IReadOnlyList<LoadsCircuitModel> circuits, string projectName)
     {
         var wb = new XLWorkbook();
-        wb.Properties.Title = $"{projectName} Load Schedule";
+        wb.Properties.Title = $"{projectName} Zone Schedule";
         var ws = wb.Worksheets.Add(SheetName);
 
         for (int c = 0; c < Headers.Length; c++)

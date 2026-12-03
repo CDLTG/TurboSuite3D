@@ -43,7 +43,7 @@ namespace TurboSuite.Zones.ViewModels
         /// change while this window is the one in front of the user.</summary>
         private readonly IReadOnlyList<ControlSubsystemDemand> _subsystemDemands;
 
-        /// <summary>DALI modules to place, keyed by the ZONE N the designer assigned each loop to (built
+        /// <summary>DALI modules to place, keyed by the location the designer assigned each loop to (built
         /// shim-side from the persisted DALI loops at window open — the same read-once rule as the demands).
         /// Placement only; the DALI order/link budget rides <see cref="_subsystemDemands"/>.</summary>
         private readonly IReadOnlyDictionary<int, IReadOnlyList<DaliPanelModule>> _daliModulesByZone;

@@ -416,7 +416,7 @@ public class DocsViewModel : ViewModelBase
     {
         if (IsDocsInfoOpen) return false;
 
-        // Tab 0 = Cover, 1 = Fixture Schedule, 2 = Power Supplies, 3 = Cut Sheets, 4 = Control BOM, 5 = Load Schedule, 6 = Panel Schedule, 7 = Counts
+        // Tab 0 = Cover, 1 = Fixture Schedule, 2 = Power Supplies, 3 = Cut Sheets, 4 = Control BOM, 5 = Zone Schedule, 6 = Panel Schedule, 7 = Counts
         return SelectedTabIndex switch
         {
             0 => NotesVM.GenerateCommand.CanExecute(null),

@@ -129,8 +129,8 @@ public static class RPSLookupPdfService
         {
             ("Number",         r => r.SwitchID,       1.0),
             ("Catalog Number", r => r.CatalogNumber,   2.5),
-            ("Load Name",      r => r.LoadName,        3.0),
-            ("Circuit",        r => r.CircuitNumber,   1.0),
+            ("Description",    r => r.LoadName,        3.0),
+            ("Zone",           r => r.CircuitNumber,   1.0),
         };
 
         // ── Column widths + page width ──

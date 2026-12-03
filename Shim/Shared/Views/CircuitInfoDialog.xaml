@@ -48,7 +48,7 @@
                       DisplayMemberPath="Name"
                       MinWidth="60"
                       Margin="8,0,0,0"
-                      ToolTip="The location this circuit belongs to. Stored in Revit's Panel parameter, so the dropdown lists electrical equipment — TurboZones reads the location number from the name (&quot;ZONE 3&quot;) and recommends the panels within it." />
+                      ToolTip="The location this circuit belongs to. Stored in Revit's Panel parameter, so the dropdown lists electrical equipment — TurboZones reads the location number from the name (&quot;1-A&quot; is location 1) and recommends the panels within it." />
         </Grid>
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
             <Button Content="OK" Width="75" Margin="0,0,8,0"

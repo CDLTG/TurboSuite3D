@@ -91,7 +91,7 @@ public static class PanelSchedulePdfService
         for (int i = 1; i < 5; i++)
             colX[i] = colX[i - 1] + colW[i - 1];
 
-        string[] colHeaders = { "#", "Load", "Ckt", "Dimming", "Watts" };
+        string[] colHeaders = { "#", "Description", "Zone", "Dimming", "Watts" };
 
         // Load logo
         XImage logo = null;
@@ -416,14 +416,14 @@ public static class PanelSchedulePdfService
                 new XPoint(PageWidth - MarginRight - ColumnPadding, mCenterY), farCenter);
             y += ModuleHeaderHeight;
 
-            // Column headers: # | Load | Ckt.
+            // Column headers: # | Description | Zone.
             var headerBrush = new XSolidBrush(XColor.FromGrayScale(0.15));
             gfx.DrawString("#", fontColHeader, headerBrush,
                 new XPoint(sxSlot + sColSlot / 2, y + BaselineOffset - 2),
                 new XStringFormat { Alignment = XStringAlignment.Center, LineAlignment = XLineAlignment.BaseLine });
-            gfx.DrawString("Load", fontColHeader, headerBrush,
+            gfx.DrawString("Description", fontColHeader, headerBrush,
                 new XPoint(sxLoad + ColumnPadding, y + BaselineOffset - 2));
-            gfx.DrawString("Ckt", fontColHeader, headerBrush,
+            gfx.DrawString("Zone", fontColHeader, headerBrush,
                 new XPoint(sxCkt + ColumnPadding, y + BaselineOffset - 2));
             y += ColumnHeaderHeight;
             gfx.DrawLine(new XPen(XColor.FromGrayScale(0.85), 0.5),
@@ -575,8 +575,8 @@ public static class PanelSchedulePdfService
                     gfx.DrawString("1", daliFont, daliBrush,
                         new XPoint(colX[0] + colW[0] / 2, daliBaseline), daliCenter);
 
-                    // Load = loop + its bus load count, truncated to the column like a normal load name.
-                    string daliLoad = $"{module.CircuitNumbersDisplay} ({module.UsedSlots}/{module.ModuleCapacity})";
+                    // Description = loop + its bus address count, truncated to the column like a normal description.
+                    string daliLoad = $"{module.CircuitNumbersDisplay} ({module.UsedSlots}/{module.ModuleCapacity} addresses)";
                     double daliLoadMax = colW[1] - ColumnPadding * 2;
                     if (gfx.MeasureString(daliLoad, daliFont).Width > daliLoadMax && daliLoad.Length > 0)
                     {
@@ -588,7 +588,7 @@ public static class PanelSchedulePdfService
                     gfx.DrawString(daliLoad, daliFont, daliBrush,
                         new XPoint(colX[1] + ColumnPadding, daliBaseline));
 
-                    // Ckt — a loop has no panel circuit number.
+                    // Zone — a loop has no zone number of its own.
                     gfx.DrawString("—", daliFont, daliBrush,
                         new XPoint(colX[2] + ColumnPadding, daliBaseline));
 

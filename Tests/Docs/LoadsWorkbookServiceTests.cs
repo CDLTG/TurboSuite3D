@@ -11,7 +11,7 @@ using Xunit;
 namespace TurboSuite.Tests.Docs
 {
     /// <summary>
-    /// Oracle suite for <see cref="LoadsWorkbookService"/>: the Excel (By Circuit) Load Schedule.
+    /// Oracle suite for <see cref="LoadsWorkbookService"/>: the Excel (By Zone) Zone Schedule.
     /// Pins the PDF-matching header, caller row order, the text/number cell split (circuit numbers
     /// never coerced, Watts a real number), and the frozen/filtered header row. Round-trips through
     /// a saved stream so what's asserted is what Excel would open.
@@ -42,8 +42,8 @@ namespace TurboSuite.Tests.Docs
             var headers = new List<string>();
             for (int c = 1; c <= 7; c++) headers.Add(ws.Cell(1, c).GetString());
 
-            Assert.Equal(new[] { "Ckt", "Load", "Dimming", "Fixtures", "Qty", "Supply", "Watts" }, headers);
-            Assert.Equal("Load Schedule", ws.Name);
+            Assert.Equal(new[] { "Zone", "Description", "Dimming", "Fixtures", "Qty", "Supply", "Watts" }, headers);
+            Assert.Equal("Zone Schedule", ws.Name);
         }
 
         [Fact]

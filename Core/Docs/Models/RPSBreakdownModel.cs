@@ -13,7 +13,14 @@ namespace TurboSuite.Docs.Models;
 /// </summary>
 public class RPSBreakdownModel
 {
-    public string CircuitNumber { get; set; } = string.Empty;
+    private string _circuitNumber = string.Empty;
+    /// <summary>Printed in the section heading (<c>Zone 12</c>); Revit's <c>&lt;unnamed&gt;</c> maps to
+    /// <c>&lt;...&gt;</c> (<see cref="ZoneNumberText"/>).</summary>
+    public string CircuitNumber
+    {
+        get => _circuitNumber;
+        set => _circuitNumber = ZoneNumberText.Display(value);
+    }
     public string LoadName { get; set; } = string.Empty;
 
     /// <summary>Comma-joined placed-driver Switch IDs (e.g. "X07a, X07b"); empty when none placed.</summary>

@@ -212,8 +212,8 @@ public static class RPSBreakdownPdfService
                 gfx.DrawString(typeText, fontCircuit, XBrushes.White, new XPoint(tx, baseline));
             }
 
-            // RIGHT: circuit info.
-            string circ = string.IsNullOrWhiteSpace(c.CircuitNumber) ? "(unassigned circuit)" : $"Circuit {c.CircuitNumber}";
+            // RIGHT: zone info.
+            string circ = string.IsNullOrWhiteSpace(c.CircuitNumber) ? "(unassigned zone)" : $"Zone {c.CircuitNumber}";
             if (!string.IsNullOrWhiteSpace(c.LoadName))
                 circ += $"  ·  {c.LoadName}";
             gfx.DrawString(circ, fontMeta, XBrushes.White,

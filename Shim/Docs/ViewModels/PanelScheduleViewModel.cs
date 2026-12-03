@@ -80,7 +80,7 @@ public class PanelScheduleViewModel : ViewModelBase
         int loadCount = panels.Sum(p => p.Modules.Sum(m => m.CircuitNumbers.Count));
         SummaryText = $"{panels.Count} panel{(panels.Count == 1 ? "" : "s")}, " +
                       $"{moduleCount} module{(moduleCount == 1 ? "" : "s")}, " +
-                      $"{loadCount} load{(loadCount == 1 ? "" : "s")}";
+                      $"{loadCount} zone{(loadCount == 1 ? "" : "s")}";
     }
 
     public void SaveSettings()

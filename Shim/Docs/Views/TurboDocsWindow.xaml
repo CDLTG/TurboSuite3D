@@ -99,7 +99,7 @@
                     <TabItem Header="  Control BOM  ">
                         <local:BomTab DataContext="{Binding BomVM}"/>
                     </TabItem>
-                    <TabItem Header="  Load Schedule  ">
+                    <TabItem Header="  Zone Schedule  ">
                         <local:LoadsTab DataContext="{Binding LoadsVM}"/>
                     </TabItem>
                     <TabItem Header="  Panel Schedule  ">
