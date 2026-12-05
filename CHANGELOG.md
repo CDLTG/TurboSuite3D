@@ -7,6 +7,29 @@ Version numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ## [Unreleased]
 
+## [1.7.0] — 2026-12-04
+
+### Added
+- TurboSetup: Match Coordinates to Link acquires the architect's coordinates from an Origin-to-Origin link, moves the Project Base Point onto theirs and pins the link; also a "Match coordinates" checkbox in Project Setup (on by default).
+- TurboDocs: Docs Information drawer (Docs Info button) for project location, the firm's contact info and branding, and the Counts workbook's header/footer/banner images, saved as parameters on Project Information. **Older jobs need the `CDL ...` parameters added by hand**; new jobs get them from the firm template.
+- TurboDocs: Load Schedule adds a By Room (Construction) strip.
+- TurboZones: overloaded 4T5 modules are upgraded to the 20 A LQSE-4T20, and red tiles explain why in their tooltip.
+
+### Changed
+- TurboDocs: contractor documents say Zone / Description / Zone Schedule instead of Circuit / Load / Load Schedule.
+- TurboDocs: the Settings tab is gone; company info and branding no longer come from each user's own settings, so one job's Project Location no longer prints on the next job's cover. Counts header/footer/banner images moved from the Counts tab to the drawer.
+- TurboDocs: Control BOM qualifies the Shades section as priced and furnished by the shade contractor.
+- TurboDocs: Control BOM and Panel Schedule share TurboZones' module allocation; the Panel Schedule flags module overloads and the BOM warns before generating.
+- TurboZones: amp-heavy circuits are spread over the panel's reserved modules with the fewest red slots.
+- Voltage, Dimming Protocol, Manufacturer and Type Mark match regardless of spelling variants ("24 V"/"24VDC", case and spacing, "Pure Edge"/"Pure Edge Lighting"); TurboSchedule flags mixed Type Mark spellings and offers Dimming Protocol as a pick list.
+
+### Fixed
+- TurboName: labels follow the CAD's on-screen angle, so they no longer sit off-angle from the CAD, and descriptions no longer land above their labels.
+- TurboMask, TurboSetup: levels with acquired (Survey Point based) elevations no longer lift the mask or reorder levels.
+- TurboZones: a red module plus an empty spare (e.g. four 4.2 A ELV circuits) is now laid out without red.
+- TurboZones: one-line bottom-aligns downstream panels by their own height, so a non-head LV21 sits on its caret.
+- TurboDMX: driver types whose Voltage isn't a single number are reported instead of silently dropped.
+
 ## [1.6.5] — 2026-11-30
 
 ### Fixed
@@ -417,6 +440,7 @@ See [README.md](README.md#installation).
 ### Security
 See [SECURITY.md](SECURITY.md).
 
+[1.7.0]: https://github.com/CDLTG/TurboSuite3D/releases/tag/v1.7.0
 [1.6.5]: https://github.com/CDLTG/TurboSuite3D/releases/tag/v1.6.5
 [1.6.4]: https://github.com/CDLTG/TurboSuite3D/releases/tag/v1.6.4
 [1.6.3]: https://github.com/CDLTG/TurboSuite3D/releases/tag/v1.6.3
