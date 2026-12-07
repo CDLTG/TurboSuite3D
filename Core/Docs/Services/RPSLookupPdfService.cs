@@ -125,13 +125,19 @@ public static class RPSLookupPdfService
 
         // Column definitions: (Header, DataSelector, Weight). Weights are letter-only: they
         // share out the slack left after content-fitting (see below). The strip ignores them.
+        // Type prints the driver's Type Mark as entered (display keeps the raw text) and is
+        // dropped entirely when no instance has one; everything below is column-count-agnostic.
+        bool anyTypeMark = instances.Any(i => !string.IsNullOrWhiteSpace(i.TypeMark));
         var columns = new (string Header, Func<RPSInstanceModel, string> Selector, double Weight)[]
         {
             ("Number",         r => r.SwitchID,       1.0),
+            ("Type",           r => r.TypeMark,        1.0),
             ("Catalog Number", r => r.CatalogNumber,   2.5),
             ("Description",    r => r.LoadName,        3.0),
             ("Zone",           r => r.CircuitNumber,   1.0),
-        };
+        }
+        .Where(c => anyTypeMark || c.Header != "Type")
+        .ToArray();
 
         // ── Column widths + page width ──
         // Both formats start from each column's content-fit width (measure the header and
