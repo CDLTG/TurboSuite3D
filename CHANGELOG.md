@@ -7,6 +7,11 @@ Version numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ## [Unreleased]
 
+## [1.7.1] — 2026-12-07
+
+### Added
+- TurboDocs: Power Supply Lookup Table adds a Type column (the driver's Type Mark), shown only when at least one driver has a Type Mark.
+
 ## [1.7.0] — 2026-12-04
 
 ### Added
@@ -440,6 +445,7 @@ See [README.md](README.md#installation).
 ### Security
 See [SECURITY.md](SECURITY.md).
 
+[1.7.1]: https://github.com/CDLTG/TurboSuite3D/releases/tag/v1.7.1
 [1.7.0]: https://github.com/CDLTG/TurboSuite3D/releases/tag/v1.7.0
 [1.6.5]: https://github.com/CDLTG/TurboSuite3D/releases/tag/v1.6.5
 [1.6.4]: https://github.com/CDLTG/TurboSuite3D/releases/tag/v1.6.4
