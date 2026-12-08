@@ -93,6 +93,44 @@
                                    MouseLeftButtonUp="UrlGlyph_Click"
                                    Visibility="{Binding ShowUrlButton, Converter={StaticResource BoolToVisibility}}"/>
                     </Grid>
+                    <!-- URL-list editor: Data Sheet URL, one source per line (Enter adds a line), stored as
+                         "a | b | c" (SpecField.ListText). Grows with the list up to five lines, then scrolls.
+                         The ↗ glyph sits top-right and opens every entry. -->
+                    <Grid Grid.Column="1" Visibility="{Binding ShowListEditor, Converter={StaticResource BoolToVisibility}}"
+                          ToolTip="{Binding StateToolTip}" ToolTipService.ShowDuration="30000">
+                        <TextBox Text="{Binding ListText, UpdateSourceTrigger=PropertyChanged}"
+                                 IsReadOnly="{Binding IsLocked}"
+                                 AcceptsReturn="True" TextWrapping="NoWrap"
+                                 VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Hidden"
+                                 VerticalContentAlignment="Top" MinHeight="20" MaxHeight="84"
+                                 Padding="3,1,16,1" SizeChanged="ListEditor_SizeChanged"
+                                 ScrollViewer.ScrollChanged="ListEditor_ScrollChanged">
+                            <TextBox.Style>
+                                <Style TargetType="TextBox">
+                                    <Setter Property="Background" Value="White"/>
+                                    <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsLocked}" Value="True">
+                                            <Setter Property="Background" Value="#F0F0F0"/>
+                                            <Setter Property="Foreground" Value="#888888"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBox.Style>
+                        </TextBox>
+                        <TextBlock Text="{Binding Placeholder}" IsHitTestVisible="False" FontStyle="Italic"
+                                   Foreground="#999999" VerticalAlignment="Top" Margin="6,3,0,0"
+                                   Visibility="{Binding ShowPlaceholder, Converter={StaticResource BoolToVisibility}}"/>
+                        <!-- Tag="RightOverlay": shifted left of the scroll bar while it shows (ListEditor_ScrollChanged). -->
+                        <TextBlock Text="🔒" IsHitTestVisible="False" HorizontalAlignment="Right" Tag="RightOverlay"
+                                   VerticalAlignment="Top" Margin="0,4,4,0" Foreground="#999999" FontSize="9"
+                                   Visibility="{Binding IsReadOnly, Converter={StaticResource BoolToVisibility}}"/>
+                        <TextBlock Text="↗" Cursor="Hand" HorizontalAlignment="Right" VerticalAlignment="Top" Tag="RightOverlay"
+                                   Margin="0,2,4,0" FontSize="11" Foreground="{StaticResource LinkBlueBrush}"
+                                   ToolTip="Open every link in the list"
+                                   MouseLeftButtonUp="UrlGlyph_Click"
+                                   Visibility="{Binding ShowUrlButton, Converter={StaticResource BoolToVisibility}}"/>
+                    </Grid>
                     <!-- Autocomplete editor: an open-set field (Manufacturer). Free entry, completing from the
                          spellings already on Lighting Fixture + Device types (SpecField.Suggestions). Text binds
                          straight to Value; the field's own spelling is always in the list, so the load-time
@@ -174,12 +212,14 @@
                  label and field. 90px fits the labels and lets the field start closer to them. Kept in
                  sync with CatalogRowTemplate's label column so the field left edges line up. -->
             <DataTemplate x:Key="SpecFieldIdentityTemplate" DataType="{x:Type models:SpecField}">
-                <Grid Margin="0,1" Height="23">
+                <!-- MinHeight, not Height: the Data Sheet URL list editor grows a line per URL. The label is
+                     top-pinned at the offset a 23px row centers it to, so it stays on the first line. -->
+                <Grid Margin="0,1" MinHeight="23">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="90"/>
                         <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
-                    <TextBlock Grid.Column="0" Text="{Binding Label}" VerticalAlignment="Center"
+                    <TextBlock Grid.Column="0" Text="{Binding Label}" VerticalAlignment="Top" Margin="0,4,0,0"
                                Foreground="{StaticResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis"/>
                     <ContentControl Grid.Column="1" Content="{Binding}" ContentTemplate="{StaticResource SpecBoxTemplate}"/>
                 </Grid>

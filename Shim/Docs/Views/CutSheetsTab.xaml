@@ -141,33 +141,50 @@
                                             <Button DockPanel.Dock="Right" Content="..." Width="18" Height="18" Margin="2,0,0,0"
                                                     FontSize="9" Padding="0" VerticalContentAlignment="Center" HorizontalContentAlignment="Center"
                                                     Cursor="Hand"
+                                                    ToolTip="Use local PDF(s) instead of the URL. Select several to bind them as one cut sheet, in file-name order."
                                                     Command="{Binding DataContext.BrowseLocalPdfCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
                                                     CommandParameter="{Binding}"/>
-                                            <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="4,0,0,0">
-                                                <TextBlock.Style>
-                                                    <Style TargetType="TextBlock">
-                                                        <Setter Property="Text" Value="{Binding DataSheetUrl}"/>
-                                                        <Setter Property="Foreground" Value="#666666"/>
-                                                        <Style.Triggers>
-                                                            <!-- Control mode, no URL: mark it a no-cutsheet part (still local-attachable) -->
-                                                            <MultiDataTrigger>
-                                                                <MultiDataTrigger.Conditions>
-                                                                    <Condition Binding="{Binding DataSheetUrl}" Value=""/>
-                                                                    <Condition Binding="{Binding Data.IsControlPackage, Source={StaticResource Proxy}}" Value="True"/>
-                                                                </MultiDataTrigger.Conditions>
-                                                                <Setter Property="Text" Value="— no cutsheet —"/>
-                                                                <Setter Property="Foreground" Value="#999999"/>
-                                                                <Setter Property="FontStyle" Value="Italic"/>
-                                                            </MultiDataTrigger>
-                                                            <DataTrigger Binding="{Binding HasLocalPdf}" Value="True">
-                                                                <Setter Property="Text" Value="{Binding LocalPdfPath}"/>
-                                                                <Setter Property="Foreground" Value="#1A7F37"/>
-                                                                <Setter Property="FontWeight" Value="SemiBold"/>
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </TextBlock.Style>
-                                            </TextBlock>
+                                            <Grid VerticalAlignment="Center" Margin="4,2,0,2">
+                                                <!-- One line per sheet (Data Sheet URL entries, or the local override's
+                                                     paths), in bind order. Foreground inherits to each line. -->
+                                                <ItemsControl ItemsSource="{Binding DisplaySources}" Focusable="False">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis"
+                                                                       ToolTip="{Binding}"/>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                    <ItemsControl.Style>
+                                                        <Style TargetType="ItemsControl">
+                                                            <Setter Property="Foreground" Value="#666666"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding HasLocalPdf}" Value="True">
+                                                                    <Setter Property="Foreground" Value="#1A7F37"/>
+                                                                    <Setter Property="FontWeight" Value="SemiBold"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </ItemsControl.Style>
+                                                </ItemsControl>
+                                                <!-- Control mode, no URL and no local PDF: mark it a no-cutsheet part (still local-attachable) -->
+                                                <TextBlock Text="— no cutsheet —" Foreground="#999999" FontStyle="Italic">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                                            <Style.Triggers>
+                                                                <MultiDataTrigger>
+                                                                    <MultiDataTrigger.Conditions>
+                                                                        <Condition Binding="{Binding DataSheetUrl}" Value=""/>
+                                                                        <Condition Binding="{Binding HasLocalPdf}" Value="False"/>
+                                                                        <Condition Binding="{Binding Data.IsControlPackage, Source={StaticResource Proxy}}" Value="True"/>
+                                                                    </MultiDataTrigger.Conditions>
+                                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                                </MultiDataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </Grid>
                                         </DockPanel>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>

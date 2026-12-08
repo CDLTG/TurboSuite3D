@@ -55,6 +55,11 @@ public class FieldDef
     /// <summary>True for URL-valued fields — the form shows a click-to-open glyph that launches the browser.</summary>
     public bool IsUrl { get; }
 
+    /// <summary>A URL field that holds a <i>list</i> of sources joined with <c>|</c>
+    /// (<see cref="TurboSuite.Shared.Helpers.SheetListText"/>) — Data Sheet URL, whose several PDFs TurboDocs
+    /// binds as one cut sheet. The form edits it one entry per line; the glyph opens every entry.</summary>
+    public bool IsUrlList { get; }
+
     /// <summary>The closed authoring vocabulary for a matched-text field, or null for free entry. When set,
     /// the form renders a pick-only drop-down and the workbook a list validation. The field's owner holds
     /// the list (Dimming Protocol → <see cref="DimmingModuleResolver.AcceptedProtocols"/>).</summary>
@@ -72,7 +77,7 @@ public class FieldDef
     public FieldDef(string label, SpecSection section, string paramKey, SpecKinds kinds,
         bool isBuiltIn = false, FieldRole role = FieldRole.Normal, int slot = 0, bool isUrl = false,
         IReadOnlyList<string> choices = null, Func<string, string> canonicalize = null,
-        bool suggestFromModel = false)
+        bool suggestFromModel = false, bool isUrlList = false)
     {
         Label = label;
         Section = section;
@@ -81,7 +86,8 @@ public class FieldDef
         Kinds = kinds;
         Role = role;
         Slot = slot;
-        IsUrl = isUrl;
+        IsUrl = isUrl || isUrlList;
+        IsUrlList = isUrlList;
         Choices = choices;
         Canonicalize = canonicalize;
         SuggestFromModel = suggestFromModel;
@@ -112,7 +118,7 @@ public class FieldDef
         list.Add(new FieldDef("Description 1", SpecSection.Identity, "ALL_MODEL_DESCRIPTION", SpecKinds.Both, isBuiltIn: true));
         list.Add(new FieldDef("Description 2", SpecSection.Identity, ParameterNames.Description2, SpecKinds.Both));
         list.Add(new FieldDef("URL", SpecSection.Identity, "ALL_MODEL_URL", SpecKinds.Both, isBuiltIn: true, isUrl: true));
-        list.Add(new FieldDef("Data Sheet URL", SpecSection.Identity, ParameterNames.DataSheetUrl, SpecKinds.Both, isUrl: true));
+        list.Add(new FieldDef("Data Sheet URL", SpecSection.Identity, ParameterNames.DataSheetUrl, SpecKinds.Both, isUrlList: true));
         for (int c = 1; c <= 6; c++)
         {
             list.Add(new FieldDef($"Catalog #{c}", SpecSection.Identity, $"Catalog Number{c}", SpecKinds.Both, role: FieldRole.CatalogNumber, slot: c));

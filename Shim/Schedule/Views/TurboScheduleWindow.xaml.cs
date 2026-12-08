@@ -2,10 +2,12 @@
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Navigation;
 using TurboSuite.Schedule.Models;
 using TurboSuite.Schedule.ViewModels;
+using TurboSuite.Shared.Helpers;
 
 namespace TurboSuite.Schedule.Views
 {
@@ -36,6 +38,48 @@ namespace TurboSuite.Schedule.Views
             var area = SystemParameters.WorkArea;
             Left = area.Left + (area.Width - ActualWidth) / 2;
             Top = area.Top + (area.Height - ActualHeight) / 2;
+        }
+
+        // The Data Sheet URL list editor grows a line per URL (to its 5-line cap). The window sized itself
+        // to the form once at load and is manual after, so a taller editor — typed, pasted, or a page
+        // with more URLs — would push the Identity column's Catalog rows under the bottom edge. Re-fit to
+        // content, grow-only: a window the user stretched keeps its height, and removing lines leaves
+        // whitespace rather than shrinking it. Deferred so the editor's new height is laid out first.
+        private void ListEditor_SizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            if (!e.HeightChanged || !IsLoaded || SizeToContent != SizeToContent.Manual)
+                return;
+            Dispatcher.BeginInvoke(new System.Action(GrowToFitContent), System.Windows.Threading.DispatcherPriority.Loaded);
+        }
+
+        // The list editor's ↗ / 🔒 glyphs are overlaid at the box's right edge, where the vertical scroll bar
+        // appears once the list passes five lines. While it shows, step them left by its width; otherwise
+        // keep the 4px inset that lines them up with the single-line URL field's glyph above. ScrollChanged
+        // fires on every extent/viewport change, so adding or removing a line toggles it.
+        private void ListEditor_ScrollChanged(object sender, ScrollChangedEventArgs e)
+        {
+            if (sender is not FrameworkElement box || box.Parent is not Panel panel)
+                return;
+            bool overflow = e.ExtentHeight > e.ViewportHeight + 0.5;
+            double right = 4 + (overflow ? SystemParameters.VerticalScrollBarWidth : 0);
+            foreach (UIElement child in panel.Children)
+            {
+                if (child is FrameworkElement overlay && Equals(overlay.Tag, "RightOverlay"))
+                    overlay.Margin = new Thickness(0, overlay.Margin.Top, right, 0);
+            }
+        }
+
+        private void GrowToFitContent()
+        {
+            if (!IsLoaded || SizeToContent != SizeToContent.Manual || WindowState != WindowState.Normal)
+                return;
+            double current = ActualHeight;
+            SizeToContent = SizeToContent.Height;
+            UpdateLayout();
+            double fit = ActualHeight;
+            SizeToContent = SizeToContent.Manual;
+            if (fit < current)
+                Height = current;
         }
 
         // Sync report dialog — unmatched Type Marks, ignored columns, skipped/warned cells. Shown only
@@ -125,32 +169,28 @@ namespace TurboSuite.Schedule.Views
         // filesystem path (local drive or UNC) is handed to its registered handler (e.g. the default
         // PDF viewer), a web URL goes to the browser. Only a bare web host (no scheme, not a path)
         // gets https:// prepended. A malformed target is swallowed rather than thrown at the user.
+        // A list value (Data Sheet URL: "a | b | c") opens every entry, in order; SheetListText also
+        // strips Explorer's "Copy as path" quotes from each.
         private void UrlGlyph_Click(object sender, MouseButtonEventArgs e)
         {
             e.Handled = true;
             if ((sender as FrameworkElement)?.DataContext is not SpecField field)
                 return;
 
-            var target = field.Value?.Trim();
-            if (string.IsNullOrEmpty(target))
-                return;
+            foreach (var entry in SheetListText.Split(field.Value))
+            {
+                // A local drive path, a UNC share, or anything already carrying a scheme (http://,
+                // file://, …) is passed through untouched. Only a scheme-less, non-rooted value —
+                // a bare web host like "lutron.com/spec.pdf" — gets https:// so the browser accepts it.
+                var target = entry;
+                bool isFilePath = target.StartsWith(@"\\") || Path.IsPathRooted(target);
+                bool hasScheme = target.Contains("://");
+                if (!isFilePath && !hasScheme)
+                    target = "https://" + target;
 
-            // Windows Explorer's "Copy as path" wraps the value in double quotes; strip a surrounding
-            // pair so a pasted path works as-is. A quote is never valid in a path or URL, so this is safe.
-            target = target.Trim('"');
-            if (string.IsNullOrEmpty(target))
-                return;
-
-            // A local drive path, a UNC share, or anything already carrying a scheme (http://,
-            // file://, …) is passed through untouched. Only a scheme-less, non-rooted value —
-            // a bare web host like "lutron.com/spec.pdf" — gets https:// so the browser accepts it.
-            bool isFilePath = target.StartsWith(@"\\") || Path.IsPathRooted(target);
-            bool hasScheme = target.Contains("://");
-            if (!isFilePath && !hasScheme)
-                target = "https://" + target;
-
-            try { Process.Start(new ProcessStartInfo(target) { UseShellExecute = true }); }
-            catch { /* malformed/unsupported target — ignore */ }
+                try { Process.Start(new ProcessStartInfo(target) { UseShellExecute = true }); }
+                catch { /* malformed/unsupported target — ignore */ }
+            }
         }
     }
 }

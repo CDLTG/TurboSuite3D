@@ -127,13 +127,14 @@ public class CutSheetsViewModel : ViewModelBase
         foreach (var fixture in Fixtures)
         {
             // Priority: per-project local path > global default by catalog number
-            if (FindBySettingsKey(settings.LocalPdfPaths, fixture) is { } path && File.Exists(path))
+            // A saved path is a |-joined set (SheetListText); it applies only when every file exists.
+            if (FindBySettingsKey(settings.LocalPdfPaths, fixture) is { } path && FixtureSpecModel.PathsExist(path))
             {
                 fixture.LocalPdfPath = path;
             }
             else if (!string.IsNullOrWhiteSpace(fixture.CatalogNumber)
                      && settings.DefaultLocalPdfPaths.TryGetValue(fixture.CatalogNumber, out var defaultPath)
-                     && File.Exists(defaultPath))
+                     && FixtureSpecModel.PathsExist(defaultPath))
             {
                 fixture.LocalPdfPath = defaultPath;
             }
@@ -172,11 +173,11 @@ public class CutSheetsViewModel : ViewModelBase
             string key = row.CatalogNumber;
 
             // Priority: per-project local path > global default by key
-            if (settings.ControlLocalPdfPaths.TryGetValue(key, out var path) && File.Exists(path))
+            if (settings.ControlLocalPdfPaths.TryGetValue(key, out var path) && FixtureSpecModel.PathsExist(path))
                 row.LocalPdfPath = path;
             else if (!string.IsNullOrWhiteSpace(key)
                      && settings.ControlDefaultPdfPaths.TryGetValue(key, out var defaultPath)
-                     && File.Exists(defaultPath))
+                     && FixtureSpecModel.PathsExist(defaultPath))
                 row.LocalPdfPath = defaultPath;
 
             if (row.HasLocalPdf
@@ -273,14 +274,19 @@ public class CutSheetsViewModel : ViewModelBase
 
     private void ExecuteBrowseLocalPdf(FixtureSpecModel fixture)
     {
+        // Several files may be picked: together they make the type's cut sheet, stored |-joined like a
+        // multi-URL Data Sheet URL. The dialog's FileNames order is not the click order, so the set binds
+        // in natural file-name order — prefix files "1 ", "2 ", … to control it.
         var dialog = new OpenFileDialog
         {
             Filter = "PDF Files|*.pdf",
-            Title = $"Select Local PDF for {fixture.TypeMark}"
+            Title = $"Select Local PDF(s) for {fixture.TypeMark}",
+            Multiselect = true
         };
-        if (dialog.ShowDialog() == true)
+        if (dialog.ShowDialog() == true && dialog.FileNames.Length > 0)
         {
-            fixture.LocalPdfPath = dialog.FileName;
+            fixture.LocalPdfPath = SheetListText.Join(dialog.FileNames
+                .OrderBy(f => Path.GetFileName(f) ?? string.Empty, NaturalStringComparer.OrdinalIgnoreCase));
             fixture.IsDefaultPdf = false;
         }
     }
@@ -311,6 +317,45 @@ public class CutSheetsViewModel : ViewModelBase
             row.IsSelected = selected;
     }
 
+    /// <summary>
+    /// Loads one row's sheets, in order: the local override when set and every file exists, else the
+    /// Data Sheet URL's entries (each split by <see cref="SheetListText"/>). A row with neither yields an
+    /// entry with no sheets. A sheet that fails stays in the entry with null data (it binds as a notice
+    /// page) and is reported in <paramref name="errors"/> — as the bare Type Mark for a one-sheet row,
+    /// "A1 (2 of 3)" otherwise.
+    /// <para><paramref name="cache"/> holds every source fetched this run, keyed by its cleaned text, so a
+    /// sheet shared by several types (a common driver or accessory sheet) is downloaded once. Failures are
+    /// cached too — a dead link costs one timeout, not one per type. It lives for one Generate only, so a
+    /// re-run always re-fetches.</para>
+    /// </summary>
+    private async Task<CutSheetEntry> LoadEntryAsync(FixtureSpecModel row, int index, int total,
+        Dictionary<string, byte[]?> cache, List<string> errors)
+    {
+        bool local = row.LocalPdfsExist();
+        var sources = local ? row.LocalPdfPaths : row.DataSheetUrls;
+        var sheets = new List<CutSheetSource>(sources.Count);
+
+        for (int k = 0; k < sources.Count; k++)
+        {
+            string source = sources[k];
+            string sheetLabel = sources.Count > 1 ? $" ({k + 1} of {sources.Count})" : string.Empty;
+
+            if (!cache.TryGetValue(source, out var data))
+            {
+                StatusText = $"{(local ? "Loading" : "Downloading")} {index + 1} of {total}: {row.TypeMark}{sheetLabel}...";
+                data = local
+                    ? await DownloadService.ReadLocalPdfAsync(source)
+                    : await DownloadService.FetchPdfAsync(source, CancellationToken.None);
+                cache[source] = data;
+            }
+
+            if (data == null) errors.Add(row.TypeMark + sheetLabel);
+            sheets.Add(new CutSheetSource(source, data));
+        }
+
+        return new CutSheetEntry(row.TypeMark, row.CatalogNumber, sheets);
+    }
+
     private async void ExecuteGenerate()
     {
         if (IsControlPackage) await GenerateControlAsync();
@@ -333,36 +378,17 @@ public class CutSheetsViewModel : ViewModelBase
         IsGenerating = true;
         Progress = 0;
 
-        var results = new List<(string typeMark, byte[]? pdfData, string catalogNumber, string dataSheetUrl)>();
+        var results = new List<CutSheetEntry>();
         var errors = new List<string>();
+        var cache = new Dictionary<string, byte[]?>(StringComparer.Ordinal);
 
         try
         {
             // Load/download phase (0-80%)
             for (int i = 0; i < selected.Count; i++)
             {
-                var fixture = selected[i];
                 Progress = (double)i / selected.Count * 80.0;
-
-                byte[]? data;
-                if (fixture.HasLocalPdf && File.Exists(fixture.LocalPdfPath))
-                {
-                    StatusText = $"Loading {i + 1} of {selected.Count}: {fixture.TypeMark}...";
-                    data = await DownloadService.ReadLocalPdfAsync(fixture.LocalPdfPath);
-                    if (data == null) errors.Add(fixture.TypeMark);
-                }
-                else if (!string.IsNullOrWhiteSpace(fixture.DataSheetUrl))
-                {
-                    StatusText = $"Downloading {i + 1} of {selected.Count}: {fixture.TypeMark}...";
-                    data = await DownloadService.FetchPdfAsync(fixture.DataSheetUrl, CancellationToken.None);
-                    if (data == null) errors.Add(fixture.TypeMark);
-                }
-                else
-                {
-                    data = null;
-                }
-
-                results.Add((fixture.TypeMark, data, fixture.CatalogNumber, fixture.DataSheetUrl));
+                results.Add(await LoadEntryAsync(selected[i], i, selected.Count, cache, errors));
             }
 
             // Merge phase (80-100%)
@@ -402,9 +428,7 @@ public class CutSheetsViewModel : ViewModelBase
         // Only selected rows that actually have something to bind (a URL or an attached local PDF).
         // "No cutsheet" rows are shown/selectable in the grid but contribute no page.
         var selected = ControlParts
-            .Where(r => r.IsSelected
-                        && (!string.IsNullOrWhiteSpace(r.DataSheetUrl)
-                            || (r.HasLocalPdf && File.Exists(r.LocalPdfPath))))
+            .Where(r => r.IsSelected && (r.DataSheetUrls.Count > 0 || r.LocalPdfsExist()))
             .ToList();
         if (selected.Count == 0)
         {
@@ -423,31 +447,17 @@ public class CutSheetsViewModel : ViewModelBase
         IsGenerating = true;
         Progress = 0;
 
-        var results = new List<(string typeMark, byte[]? pdfData, string catalogNumber, string dataSheetUrl)>();
+        var results = new List<CutSheetEntry>();
         var errors = new List<string>();
+        var cache = new Dictionary<string, byte[]?>(StringComparer.Ordinal);
 
         try
         {
             // Load/download phase (0-80%)
             for (int i = 0; i < selected.Count; i++)
             {
-                var row = selected[i];
                 Progress = (double)i / selected.Count * 80.0;
-
-                byte[]? data;
-                if (row.HasLocalPdf && File.Exists(row.LocalPdfPath))
-                {
-                    StatusText = $"Loading {i + 1} of {selected.Count}: {row.TypeMark}...";
-                    data = await DownloadService.ReadLocalPdfAsync(row.LocalPdfPath);
-                }
-                else
-                {
-                    StatusText = $"Downloading {i + 1} of {selected.Count}: {row.TypeMark}...";
-                    data = await DownloadService.FetchPdfAsync(row.DataSheetUrl, CancellationToken.None);
-                }
-                if (data == null) errors.Add(row.TypeMark);
-
-                results.Add((row.TypeMark, data, row.CatalogNumber, row.DataSheetUrl));
+                results.Add(await LoadEntryAsync(selected[i], i, selected.Count, cache, errors));
             }
 
             // Merge phase (80-100%) — plain bind, no header/footer stamp

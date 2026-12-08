@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using TurboSuite.Shared.Helpers;
 using TurboSuite.Shared.ViewModels;
 
 namespace TurboSuite.Schedule.Models;
@@ -28,6 +29,7 @@ public class SpecField : ViewModelBase
     private bool _userEdited;
     private bool _isVaries;
     private bool _originalVaries;
+    private string _listText;
 
     public SpecField(FieldDef def)
     {
@@ -185,8 +187,37 @@ public class SpecField : ViewModelBase
     /// <summary>True for a Yes/No param — the form renders a checkbox instead of a text box.</summary>
     public bool IsBoolean => ValueKind == SpecValueKind.Boolean;
 
-    /// <summary>The free-text editor: every field that is not a checkbox, choice drop-down, or autocomplete box.</summary>
-    public bool ShowTextEditor => !IsBoolean && !HasChoices && !HasSuggestions;
+    /// <summary>The free-text editor: every field that is not a checkbox, choice drop-down, autocomplete box,
+    /// or URL-list editor.</summary>
+    public bool ShowTextEditor => !IsBoolean && !HasChoices && !HasSuggestions && !ShowListEditor;
+
+    // ── URL-list editor (Data Sheet URL: several sources joined with |) ─────────────────────────────
+
+    /// <summary>True for a <see cref="FieldDef.IsUrlList"/> text field — renders the multi-line editor.</summary>
+    public bool ShowListEditor => Def.IsUrlList && !IsBoolean && !HasChoices && !HasSuggestions;
+
+    /// <summary>The list editor's text: one entry per line. Setting it writes <see cref="Value"/> in the
+    /// stored <c>a | b</c> form (<see cref="SheetListText.FromLines"/>), but the typed text is kept as a
+    /// buffer and is not re-derived from <see cref="Value"/> — otherwise pressing Enter (a blank line,
+    /// which the stored form drops) would snap the caret back. The buffer resets only when the value is
+    /// replaced from outside the editor: load, paste, Discard.</summary>
+    public string ListText
+    {
+        get => _listText ??= SheetListText.ToLines(_value);
+        set
+        {
+            _listText = value ?? "";
+            Value = SheetListText.FromLines(_listText);
+        }
+    }
+
+    /// <summary>Drops the editor buffer so <see cref="ListText"/> re-derives from the current value.</summary>
+    private void ResetListText()
+    {
+        if (!Def.IsUrlList) return;
+        _listText = null;
+        OnPropertyChanged(nameof(ListText));
+    }
 
     // ── Autocomplete (open-set fields with model suggestions, e.g. Manufacturer) ───────────────────
 
@@ -236,6 +267,7 @@ public class SpecField : ViewModelBase
         OriginalValue = _value;
         _userEdited = false;
         OnPropertyChanged(nameof(Value));
+        ResetListText();
         OnPropertyChanged(nameof(IsDirty));
         OnPropertyChanged(nameof(ShowPlaceholder));
         OnPropertyChanged(nameof(ShowUrlButton));
@@ -250,6 +282,7 @@ public class SpecField : ViewModelBase
     {
         if (!IsEditable) return;
         Value = value;
+        ResetListText();
     }
 
     /// <summary>Discard: revert to the read value, clear the edited flag, and restore the load-time
@@ -262,6 +295,7 @@ public class SpecField : ViewModelBase
         _userEdited = false;
         IsVaries = _originalVaries; // restore the ⟨varies⟩ placeholder / checkbox dash
         OnPropertyChanged(nameof(Value));
+        ResetListText();
         OnPropertyChanged(nameof(IsDirty));
         OnPropertyChanged(nameof(ShowPlaceholder));
         OnPropertyChanged(nameof(ShowUrlButton));

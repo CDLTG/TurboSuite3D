@@ -19,8 +19,15 @@ public static class CutSheetPdfService
     private const double Margin = 36;
     private const double ContentScale = 0.88;
 
+    /// <summary>
+    /// Binds the fixture package: every page of every sheet scaled into a company header (logo, project,
+    /// date, Type Mark, catalog number) and footer. A type's sheets run back to back under the same stamp,
+    /// in list order. A sheet that could not be fetched, or is password-protected, gets a stamped notice
+    /// page naming its source in its place, so the type's other sheets still bind. A type with no source
+    /// at all binds one blank stamped page (a slot to print the sheet into).
+    /// </summary>
     public static void MergeAndStamp(
-        List<(string typeMark, byte[]? pdfData, string catalogNumber, string dataSheetUrl)> specSheets,
+        IReadOnlyList<CutSheetEntry> entries,
         DocsSettings settings,
         string projectName,
         string outputPath)
@@ -34,15 +41,40 @@ public static class CutSheetPdfService
             ? settings.HeaderDate
             : DateTime.Now.ToString("MMM dd, yyyy");
 
-        foreach (var (typeMark, pdfData, catalogNumber, dataSheetUrl) in specSheets)
+        foreach (var entry in entries)
         {
-            int bookmarkPageIndex = output.PageCount;
+            string typeMark = entry.TypeMark;
+            string catalogNumber = entry.CatalogNumber;
+            int entryStart = output.PageCount;
+            var sheetStarts = new List<int>();
 
-            if (pdfData != null)
+            if (entry.Sheets.Count == 0)
             {
+                // Blank page with header, footer, and catalog number
+                var page = output.AddPage();
+                using var gfx = XGraphics.FromPdfPage(page);
+
+                gfx.DrawRectangle(XBrushes.White, 0, 0, page.Width.Point, page.Height.Point);
+                DrawHeader(gfx, page, logo, projectName, typeMark, dateText, catalogNumber);
+                DrawFooter(gfx, page, settings);
+            }
+
+            foreach (var sheet in entry.Sheets)
+            {
+                sheetStarts.Add(output.PageCount);
+
+                if (sheet.Data == null)
+                {
+                    AddStampedNotice(output, logo, projectName, typeMark, dateText, catalogNumber, settings,
+                        "This cut sheet could not be retrieved.",
+                        "Open the link below to download it manually.",
+                        sheet.Source);
+                    continue;
+                }
+
                 try
                 {
-                    using var formStream = new MemoryStream(pdfData);
+                    using var formStream = new MemoryStream(sheet.Data);
                     var form = XPdfForm.FromStream(formStream);
                     int pageCount = form.PageCount;
 
@@ -70,27 +102,14 @@ public static class CutSheetPdfService
                 catch (PdfSharp.Pdf.IO.PdfReaderException)
                 {
                     // Owner-password-protected PDF — render placeholder page
-                    var page = output.AddPage();
-                    using var gfx = XGraphics.FromPdfPage(page);
-                    gfx.DrawRectangle(XBrushes.White, 0, 0, page.Width.Point, page.Height.Point);
-                    DrawHeader(gfx, page, logo, projectName, typeMark, dateText, catalogNumber);
-                    DrawPasswordNotice(gfx, page, dataSheetUrl);
-                    DrawFooter(gfx, page, settings);
+                    AddStampedNotice(output, logo, projectName, typeMark, dateText, catalogNumber, settings,
+                        "This cut sheet PDF is password-protected and cannot be embedded.",
+                        "Print this page separately from the manufacturer's website.",
+                        sheet.Source);
                 }
             }
-            else
-            {
-                // Blank page with header, footer, and catalog number
-                var page = output.AddPage();
-                using var gfx = XGraphics.FromPdfPage(page);
 
-                gfx.DrawRectangle(XBrushes.White, 0, 0, page.Width.Point, page.Height.Point);
-                DrawHeader(gfx, page, logo, projectName, typeMark, dateText, catalogNumber);
-                DrawFooter(gfx, page, settings);
-            }
-
-            if (!string.IsNullOrWhiteSpace(typeMark))
-                output.Outlines.Add(typeMark, output.Pages[bookmarkPageIndex]);
+            AddBookmarks(output, typeMark, entryStart, sheetStarts);
         }
 
         output.Save(outputPath);
@@ -99,28 +118,41 @@ public static class CutSheetPdfService
 
     /// <summary>
     /// Binds control-part cutsheets <b>as-is</b> — pages at natural size, no header/footer stamp — with
-    /// a per-entry bookmark. Used by the Cut Sheets tab's Control Package mode, where the downloaded PDF
-    /// is the deliverable and the firm stamp is unwanted. Mirrors <see cref="MergeAndStamp"/>'s
-    /// password/failed-download fallbacks (every entry reaching here was meant to have a PDF — the VM
-    /// drops "no cutsheet" rows before calling), minus all the stamping.
+    /// a per-entry bookmark (and a child per sheet when an entry has several). Used by the Cut Sheets tab's
+    /// Control Package mode, where the downloaded PDF is the deliverable and the firm stamp is unwanted.
+    /// Mirrors <see cref="MergeAndStamp"/>'s password/failed-download fallbacks per sheet (every entry
+    /// reaching here was meant to have a PDF — the VM drops "no cutsheet" rows before calling), minus all
+    /// the stamping.
     /// </summary>
     public static void MergePlain(
-        List<(string typeMark, byte[]? pdfData, string catalogNumber, string dataSheetUrl)> specSheets,
+        IReadOnlyList<CutSheetEntry> entries,
         string projectName,
         string outputPath)
     {
         using var output = new PdfDocument();
         output.Info.Title = $"{projectName} Control Cut Sheets";
 
-        foreach (var (typeMark, pdfData, _, dataSheetUrl) in specSheets)
+        foreach (var entry in entries)
         {
-            int bookmarkPageIndex = output.PageCount;
+            int entryStart = output.PageCount;
+            var sheetStarts = new List<int>();
 
-            if (pdfData != null)
+            foreach (var sheet in entry.Sheets)
             {
+                sheetStarts.Add(output.PageCount);
+
+                if (sheet.Data == null)
+                {
+                    DrawPlainNotice(output,
+                        "This cut sheet could not be retrieved.",
+                        "Open the link below to download it manually.",
+                        sheet.Source);
+                    continue;
+                }
+
                 try
                 {
-                    using var formStream = new MemoryStream(pdfData);
+                    using var formStream = new MemoryStream(sheet.Data);
                     var form = XPdfForm.FromStream(formStream);
                     for (int i = 0; i < form.PageCount; i++)
                     {
@@ -137,19 +169,11 @@ public static class CutSheetPdfService
                     DrawPlainNotice(output,
                         "This cut sheet PDF is password-protected and cannot be embedded.",
                         "Print this page separately from the manufacturer's website.",
-                        dataSheetUrl);
+                        sheet.Source);
                 }
             }
-            else
-            {
-                DrawPlainNotice(output,
-                    "This cut sheet could not be retrieved.",
-                    "Open the link below to download it manually.",
-                    dataSheetUrl);
-            }
 
-            if (!string.IsNullOrWhiteSpace(typeMark) && output.PageCount > bookmarkPageIndex)
-                output.Outlines.Add(typeMark, output.Pages[bookmarkPageIndex]);
+            AddBookmarks(output, entry.TypeMark, entryStart, sheetStarts);
         }
 
         // PDFsharp cannot save a page-less document; guarantee at least one.
@@ -158,8 +182,40 @@ public static class CutSheetPdfService
         output.Save(outputPath);
     }
 
+    /// <summary>One bookmark for the entry at its first page; when it bound more than one sheet, a child
+    /// per sheet ("1 of 3", …) at that sheet's first page. A sheet that added no page (an empty PDF) is
+    /// skipped rather than pointing past the end.</summary>
+    private static void AddBookmarks(PdfDocument output, string typeMark, int entryStart, List<int> sheetStarts)
+    {
+        if (string.IsNullOrWhiteSpace(typeMark) || output.PageCount <= entryStart) return;
+
+        var parent = output.Outlines.Add(typeMark, output.Pages[entryStart]);
+        if (sheetStarts.Count < 2) return;
+
+        for (int k = 0; k < sheetStarts.Count; k++)
+        {
+            int index = sheetStarts[k];
+            if (index < output.PageCount)
+                parent.Outlines.Add($"{k + 1} of {sheetStarts.Count}", output.Pages[index]);
+        }
+    }
+
+    /// <summary>A stamped (header + footer) page carrying a two-line notice and the sheet's source — the
+    /// fixture-package stand-in for a sheet that failed to download or is password-protected.</summary>
+    private static void AddStampedNotice(PdfDocument output, XImage? logo, string projectName,
+        string typeMark, string dateText, string catalogNumber, DocsSettings settings,
+        string line1, string line2, string source)
+    {
+        var page = output.AddPage();
+        using var gfx = XGraphics.FromPdfPage(page);
+        gfx.DrawRectangle(XBrushes.White, 0, 0, page.Width.Point, page.Height.Point);
+        DrawHeader(gfx, page, logo, projectName, typeMark, dateText, catalogNumber);
+        DrawNotice(gfx, page, line1, line2, source);
+        DrawFooter(gfx, page, settings);
+    }
+
     /// <summary>A full-page, letter-size notice for a plain-merge entry whose PDF was password-protected
-    /// or could not be fetched — the stamp-less analogue of <see cref="DrawPasswordNotice"/>.</summary>
+    /// or could not be fetched — the stamp-less analogue of <see cref="DrawNotice"/>.</summary>
     private static void DrawPlainNotice(PdfDocument output, string line1, string line2, string url)
     {
         var page = output.AddPage();
@@ -281,7 +337,7 @@ public static class CutSheetPdfService
         }
     }
 
-    private static void DrawPasswordNotice(XGraphics gfx, PdfPage page, string dataSheetUrl)
+    private static void DrawNotice(XGraphics gfx, PdfPage page, string line1, string line2, string source)
     {
         double w = page.Width.Point;
         double h = page.Height.Point;
@@ -290,16 +346,14 @@ public static class CutSheetPdfService
         var font = new XFont("Segoe UI", 11);
         var brush = new XSolidBrush(XColor.FromGrayScale(0.45));
 
-        gfx.DrawString("This cut sheet PDF is password-protected and cannot be embedded.",
-            font, brush, new XPoint(w / 2, centerY - 10), XStringFormats.TopCenter);
-        gfx.DrawString("Print this page separately from the manufacturer's website.",
-            font, brush, new XPoint(w / 2, centerY + 10), XStringFormats.TopCenter);
+        gfx.DrawString(line1, font, brush, new XPoint(w / 2, centerY - 10), XStringFormats.TopCenter);
+        gfx.DrawString(line2, font, brush, new XPoint(w / 2, centerY + 10), XStringFormats.TopCenter);
 
-        if (!string.IsNullOrWhiteSpace(dataSheetUrl))
+        if (!string.IsNullOrWhiteSpace(source))
         {
             var urlFont = new XFont("Segoe UI", 9);
             var urlBrush = new XSolidBrush(XColor.FromArgb(0x33, 0x66, 0xCC));
-            gfx.DrawString(dataSheetUrl, urlFont, urlBrush,
+            gfx.DrawString(source, urlFont, urlBrush,
                 new XPoint(w / 2, centerY + 32), XStringFormats.TopCenter);
         }
     }
