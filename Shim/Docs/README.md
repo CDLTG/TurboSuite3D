@@ -120,6 +120,8 @@ Room order and grouping are pure/testable in `Core/Docs/Services/LoadScheduleSec
 
 **Qty column** — point-based fixtures sum to integer count; linear fixtures sum to total feet (e.g. `38.5'`)
 
+**Emergency sub-row** — a zone where **some, but not all**, of its load fixtures (Lighting + Electrical Fixtures, Type Mark or not) have the `Visibility_Emergency` Yes/No instance parameter checked (the one that shows the emergency symbol; absent = not emergency) prints a marker row directly after it: **Zone** `{zone}.1`, **Description** `EMERGENCY`, **Dimming** `EM`, **Fixtures** the emergency fixtures' Type Marks only (same combining rules), and **Qty**, **Supply** and **Watts** blank (empty cells in Excel, not 0). A zone that is all emergency prints as a regular zone — the drawing carries that elsewhere — and an unpaneled `<...>` zone (local switching, DMX/DALI) never gets a sub-row (`HasSubRow`). Always on, in all five formats and the grid; zone-schedule only. The sub-row is an ordinary row (its own shade band on the strips, may split from its parent at a page break) and adds 0 W to room totals. It never sorts on its own number: every path sorts the real zones and then inserts sub-rows after their parents (`Core/Docs/Services/LoadsEmergencySubZones.Expand`, also applied inside `LoadScheduleSectioner`), so several `<...>` zones or a `102-1` sibling can't separate a sub-row from its parent. The collector stamps `LoadsCircuitModel.HasEmergencySubZone`; oracle suite in `Tests/Docs/LoadsEmergencySubZonesTests.cs`.
+
 **Supply column** — Switch IDs from remote power supplies (`OST_LightingDevices`), with consecutive suffix combining (e.g. `X04a,X04b,X04c,X04d` → `X04a-d`). Headed "Supply" (not "Driver") because a remote power supply may be a transformer or other non-driver unit.
 
 ### Parameter Mapping
@@ -133,6 +135,7 @@ Room order and grouping are pure/testable in `Core/Docs/Services/LoadScheduleSec
 | Qty | Element count or Linear Length sum |
 | Supply | Switch ID (from OST_LightingDevices on circuit) |
 | Watts | RBS_ELEC_APPARENT_LOAD |
+| Emergency sub-row | `Visibility_Emergency` (Yes/No instance param on the circuit's fixtures; read-only) |
 
 ## Panel Schedule Tab
 

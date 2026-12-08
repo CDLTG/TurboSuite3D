@@ -54,6 +54,14 @@ public static class ParameterNames
     /// </summary>
     public const string DaliAddress = "DALI Address";
 
+    /// <summary>
+    /// Yes/No <b>instance</b> family parameter that shows a fixture's emergency symbol. TurboDocs'
+    /// Zone Schedule reads it (read-only) as the emergency-powered signal: a zone where some, but not
+    /// all, fixtures have it checked gets an <c>{zone}.1 EMERGENCY</c> sub-row. Families without the
+    /// parameter count as not emergency.
+    /// </summary>
+    public const string VisibilityEmergency = "Visibility_Emergency";
+
     // Lighting Device / Fixture type parameters
     /// <summary>
     /// The stable machine key TurboSuite classifies and finds families by — a shared <b>type</b>

@@ -194,6 +194,16 @@ namespace TurboSuite.Shared.Helpers
         public static bool IsDali(FamilyInstance instance) =>
             TurboSuite.Zones.Services.DimmingModuleResolver.Is(GetDimmingProtocol(instance), "DALI");
 
+        /// <summary>Emergency-powered fixture: the <c>Visibility_Emergency</c> Yes/No instance
+        /// parameter (the one that shows the emergency symbol) is checked. Absent or non-Yes/No
+        /// reads as not emergency.</summary>
+        public static bool IsEmergency(FamilyInstance instance)
+        {
+            Parameter param = instance?.LookupParameter(ParameterNames.VisibilityEmergency);
+            return param != null && param.StorageType == StorageType.Integer
+                && param.HasValue && param.AsInteger() == 1;
+        }
+
         /// <summary>
         /// Get the canonical <see cref="Roles"/> value from a FamilySymbol's "TurboSuite Role" type
         /// parameter — the stable machine key that replaced name-matching. Returns

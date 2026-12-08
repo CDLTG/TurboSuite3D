@@ -48,15 +48,19 @@ public static class LoadsCollectorService
                 if (circuit.SystemType == ElectricalSystemType.Controls) continue;
 
                 var fixtureGroups = new List<LoadsFixtureGroup>();
+                var emergencyFixtureGroups = new List<LoadsFixtureGroup>();
                 var driverSwitchIds = new List<string>();
                 var fixtureProtocols = new List<string>();
                 // First load-fixture on the circuit (Lighting/Electrical Fixtures only, never a
                 // driver Device) — the anchor for room resolution, matching GetFixturesOnCircuit.
                 FamilyInstance? firstFixture = null;
+                // Emergency sub-row: counted over the same load fixtures (Type Mark or not).
+                int loadFixtureCount = 0;
+                int emergencyFixtureCount = 0;
 
                 if (circuit.Elements != null)
                 {
-                    var fixtureData = new List<(string TypeMark, double LinearLength)>();
+                    var fixtureData = new List<(string TypeMark, double LinearLength, bool Emergency)>();
 
                     foreach (Element el in circuit.Elements)
                     {
@@ -68,6 +72,11 @@ public static class LoadsCollectorService
                         {
                             firstFixture ??= fi;
 
+                            loadFixtureCount++;
+                            bool isEmergency = ParameterHelper.IsEmergency(fi);
+                            if (isEmergency)
+                                emergencyFixtureCount++;
+
                             // Collected off every fixture, not just the TypeMark-bearing ones —
                             // the "Dimming" column describes the circuit, so an untagged fixture
                             // still gets a say in what protocol it runs.
@@ -77,7 +86,7 @@ public static class LoadsCollectorService
                             if (!string.IsNullOrWhiteSpace(typeMark))
                             {
                                 double linearLength = ParameterHelper.GetLinearLength(fi);
-                                fixtureData.Add((typeMark, linearLength));
+                                fixtureData.Add((typeMark, linearLength, isEmergency));
                             }
                         }
 
@@ -90,17 +99,11 @@ public static class LoadsCollectorService
                         }
                     }
 
-                    fixtureGroups = fixtureData
-                        .GroupBy(f => f.TypeMark, TypeMarkText.Comparer)
-                        .Select(g => new LoadsFixtureGroup
-                        {
-                            TypeMark = TypeMarkText.DisplaySpelling(g.Select(f => f.TypeMark)),
-                            IsLinear = g.Any(f => f.LinearLength > 0),
-                            Quantity = g.Count(),
-                            TotalLinearLengthFeet = g.Sum(f => f.LinearLength)
-                        })
-                        .OrderBy(g => g.TypeMark, StringComparer.OrdinalIgnoreCase)
-                        .ToList();
+                    fixtureGroups = GroupByTypeMark(fixtureData.Select(f => (f.TypeMark, f.LinearLength)));
+                    // The emergency sub-row's Fixtures column: only the emergency fixtures' types.
+                    emergencyFixtureGroups = GroupByTypeMark(fixtureData
+                        .Where(f => f.Emergency)
+                        .Select(f => (f.TypeMark, f.LinearLength)));
                 }
 
                 // Resolve room: first fixture's Space (→ 2D region), with a persisted per-circuit
@@ -118,7 +121,9 @@ public static class LoadsCollectorService
                     DimmingProtocol = LoadsDimmingResolver.ResolveDisplay(fixtureProtocols),
                     ApparentLoadVA = ParameterHelper.GetApparentLoad(circuit),
                     FixtureGroups = fixtureGroups,
-                    DriverSwitchIDs = driverSwitchIds
+                    DriverSwitchIDs = driverSwitchIds,
+                    HasEmergencySubZone = LoadsEmergencySubZones.Applies(emergencyFixtureCount, loadFixtureCount),
+                    EmergencyFixtureGroups = emergencyFixtureGroups
                 });
             }
             catch
@@ -130,4 +135,17 @@ public static class LoadsCollectorService
         results.Sort((a, b) => NaturalStringComparer.OrdinalIgnoreCase.Compare(a.CircuitNumber, b.CircuitNumber));
         return results;
     }
+
+    private static List<LoadsFixtureGroup> GroupByTypeMark(IEnumerable<(string TypeMark, double LinearLength)> fixtures) =>
+        fixtures
+            .GroupBy(f => f.TypeMark, TypeMarkText.Comparer)
+            .Select(g => new LoadsFixtureGroup
+            {
+                TypeMark = TypeMarkText.DisplaySpelling(g.Select(f => f.TypeMark)),
+                IsLinear = g.Any(f => f.LinearLength > 0),
+                Quantity = g.Count(),
+                TotalLinearLengthFeet = g.Sum(f => f.LinearLength)
+            })
+            .OrderBy(g => g.TypeMark, StringComparer.OrdinalIgnoreCase)
+            .ToList();
 }

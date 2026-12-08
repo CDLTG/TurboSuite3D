@@ -17,7 +17,9 @@ namespace TurboSuite.Docs.Services;
 ///      alpha, after all ordered rooms. Rendered identically to an ordered room.
 ///   3. A single trailing "(No Room)" section for circuits whose room is blank/unresolved.
 /// Within every section, circuits sort by natural circuit number — the same key the By-Circuit
-/// export uses, so the two modes never disagree on intra-room ordering.
+/// export uses, so the two modes never disagree on intra-room ordering. Emergency sub-rows
+/// (<see cref="LoadsEmergencySubZones"/>) are inserted after their parent once the section is
+/// sorted; any already in the input are ignored and rebuilt.
 /// </summary>
 public static class LoadScheduleSectioner
 {
@@ -51,7 +53,7 @@ public static class LoadScheduleSectioner
 
         foreach (var c in circuits)
         {
-            if (c == null) continue;
+            if (c == null || c.IsEmergencySubZone) continue;
             string room = c.RoomName?.Trim() ?? string.Empty;
             if (room.Length == 0)
             {
@@ -83,7 +85,6 @@ public static class LoadScheduleSectioner
     }
 
     private static List<LoadsCircuitModel> SortWithin(List<LoadsCircuitModel> circuits) =>
-        circuits
-            .OrderBy(c => c.CircuitNumber, NaturalStringComparer.OrdinalIgnoreCase)
-            .ToList();
+        LoadsEmergencySubZones.Expand(circuits
+            .OrderBy(c => c.CircuitNumber, NaturalStringComparer.OrdinalIgnoreCase));
 }

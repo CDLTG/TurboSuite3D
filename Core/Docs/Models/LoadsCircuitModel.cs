@@ -24,12 +24,23 @@ public class LoadsCircuitModel
     /// it maps to, so the schedule shows what a reader would find on the fixture.</summary>
     public string DimmingProtocol { get; set; } = string.Empty;
     public double ApparentLoadVA { get; set; }
-    public string TotalWattsDisplay => $"{Math.Round(ApparentLoadVA)} W";
+    /// <summary>Stamped by the collector on a real zone: some, but not all, of its fixtures are
+    /// emergency-powered, so it prints with an <c>EMERGENCY</c> sub-row right after it
+    /// (<see cref="Services.LoadsEmergencySubZones"/>).</summary>
+    public bool HasEmergencySubZone { get; set; }
+    /// <summary>On a real zone: its emergency fixtures, grouped by Type Mark — the sub-row's
+    /// Fixtures column.</summary>
+    public List<LoadsFixtureGroup> EmergencyFixtureGroups { get; set; } = new();
+    /// <summary>This row is the derived <c>{zone}.1 EMERGENCY</c> sub-row, not a circuit: Dimming
+    /// reads <c>EM</c>, Fixtures lists the emergency fixtures' types, and Qty, Supply and Watts
+    /// print blank.</summary>
+    public bool IsEmergencySubZone { get; set; }
+    public string TotalWattsDisplay => IsEmergencySubZone ? string.Empty : $"{Math.Round(ApparentLoadVA)} W";
     public List<LoadsFixtureGroup> FixtureGroups { get; set; } = new();
     public List<string> DriverSwitchIDs { get; set; } = new();
 
     public string FixturesDisplay => BuildFixturesDisplay();
-    public string QuantityDisplay => BuildQuantityDisplay();
+    public string QuantityDisplay => IsEmergencySubZone ? string.Empty : BuildQuantityDisplay();
     public string DriverDisplay => BuildDriverDisplay();
 
     private string BuildFixturesDisplay()

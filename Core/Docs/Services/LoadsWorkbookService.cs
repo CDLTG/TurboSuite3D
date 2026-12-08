@@ -118,12 +118,19 @@ public static class LoadsWorkbookService
             ws.Cell(row, 2).Value = circuit.LoadName;
             ws.Cell(row, 3).Value = circuit.DimmingProtocol;
             ws.Cell(row, 4).Value = circuit.FixturesDisplay;
-            if (IsPointOnly(circuit))
-                ws.Cell(row, ColQty).Value = circuit.FixtureGroups.Sum(g => g.Quantity);
-            else
-                ws.Cell(row, ColQty).Value = circuit.QuantityDisplay;
+            // The emergency sub-row's Qty stays an empty cell (QuantityDisplay is blank for it, but
+            // IsPointOnly would still write its fixture count as a number).
+            if (!circuit.IsEmergencySubZone)
+            {
+                if (IsPointOnly(circuit))
+                    ws.Cell(row, ColQty).Value = circuit.FixtureGroups.Sum(g => g.Quantity);
+                else
+                    ws.Cell(row, ColQty).Value = circuit.QuantityDisplay;
+            }
             ws.Cell(row, 6).Value = circuit.DriverDisplay;
-            ws.Cell(row, ColWatts).Value = Math.Round(circuit.ApparentLoadVA);
+            // The emergency sub-row is a marker, not a load: Watts stays an empty cell, not 0.
+            if (!circuit.IsEmergencySubZone)
+                ws.Cell(row, ColWatts).Value = Math.Round(circuit.ApparentLoadVA);
             row++;
         }
 

@@ -31,7 +31,12 @@ public class LoadsViewModel : ViewModelBase
     // time and passed to LoadCircuits — a VM cannot read Revit synchronously. Drives By Room.
     private List<string> _roomOrder = new();
 
+    // The real zones, as collected. Every export sorts these, then inserts the emergency
+    // sub-rows (LoadsEmergencySubZones.Expand), so a sub-row always follows its parent.
+    private List<LoadsCircuitModel> _zones = new();
+
     public string ProjectName { get; }
+    /// <summary>The grid's rows: the zones in collected order, emergency sub-rows included.</summary>
     public ObservableCollection<LoadsCircuitModel> Circuits { get; } = new();
 
     /// <summary>Backing field for the five Format radios. Each radio binds one of the IsXxx
@@ -118,8 +123,9 @@ public class LoadsViewModel : ViewModelBase
 
     public void LoadCircuits(List<LoadsCircuitModel> circuits, List<string> roomOrder)
     {
+        _zones = circuits ?? new List<LoadsCircuitModel>();
         Circuits.Clear();
-        foreach (var c in circuits)
+        foreach (var c in LoadsEmergencySubZones.Expand(_zones))
             Circuits.Add(c);
 
         _roomOrder = roomOrder ?? new List<string>();
@@ -152,11 +158,10 @@ public class LoadsViewModel : ViewModelBase
     /// <summary>By Circuit ordering: natural circuit number, with the DMX "&lt;...&gt;" placeholder
     /// pinned to the bottom regardless — matching the grid.</summary>
     private List<LoadsCircuitModel> GetByCircuitList() =>
-        Circuits
+        LoadsEmergencySubZones.Expand(_zones
             .OrderBy(c => c.CircuitNumber == "<...>" ? 1 : 0)
             .ThenBy(c => c.CircuitNumber, NaturalStringComparer.OrdinalIgnoreCase)
-            .ThenBy(c => c.LoadName, StringComparer.OrdinalIgnoreCase)
-            .ToList();
+            .ThenBy(c => c.LoadName, StringComparer.OrdinalIgnoreCase));
 
     private async void ExecuteGenerate()
     {
@@ -195,7 +200,7 @@ public class LoadsViewModel : ViewModelBase
 
         var byCircuitList = GetByCircuitList();
         var sections = format == LoadsFormat.ByRoom || format == LoadsFormat.ByRoomConstruction
-            ? LoadScheduleSectioner.Section(Circuits.ToList(), _roomOrder)
+            ? LoadScheduleSectioner.Section(_zones, _roomOrder)
             : null;
 
         try
