@@ -7,6 +7,19 @@ Version numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ## [Unreleased]
 
+## [1.7.2] — 2026-12-09
+
+### Added
+- TurboDocs: cut sheets bind several PDFs per type from a Data Sheet URL whose entries are joined with `|`, in order under one stamp with a bookmark per sheet; local overrides take a multi-select.
+- TurboSchedule: Data Sheet URL is edited one link per line, and the open button opens every link.
+- TurboDocs: Zone Schedule adds a `{zone}.1 EMERGENCY` sub-row under a paneled zone where some, but not all, fixtures have Visibility_Emergency checked.
+
+### Changed
+- TurboDocs: a cut sheet that fails to load binds a notice page naming its source instead of a blank page, and the type's other sheets still bind.
+
+### Fixed
+- TurboDocs: Counts Cover date is a real formatted date, so typing a new date no longer prints as a serial number ("PRODUCT PRICING 46368") in the Quote/Phase subtitles.
+
 ## [1.7.1] — 2026-12-07
 
 ### Added
@@ -445,6 +458,7 @@ See [README.md](README.md#installation).
 ### Security
 See [SECURITY.md](SECURITY.md).
 
+[1.7.2]: https://github.com/CDLTG/TurboSuite3D/releases/tag/v1.7.2
 [1.7.1]: https://github.com/CDLTG/TurboSuite3D/releases/tag/v1.7.1
 [1.7.0]: https://github.com/CDLTG/TurboSuite3D/releases/tag/v1.7.0
 [1.6.5]: https://github.com/CDLTG/TurboSuite3D/releases/tag/v1.6.5
