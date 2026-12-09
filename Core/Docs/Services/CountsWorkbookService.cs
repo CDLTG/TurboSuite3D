@@ -279,7 +279,7 @@ public static class CountsWorkbookService
 
             stage = "set-cover-date";
             if (wb.Worksheets.TryGetWorksheet("Cover", out var coverWs))
-                coverWs.Cell(CoverDateCell).Value = headerDate.ToString("MMM dd, yyyy");
+                WriteCoverDate(coverWs, headerDate);
 
             stage = "read-rep-directory";
             string effectiveRepPath = ReadRepDirectoryPathFromDashboard(wb);
@@ -369,6 +369,30 @@ public static class CountsWorkbookService
     private const string CoverEmailCell = "A23";
     private const string CoverPhoneCell = "A24";
 
+    // Display format of the Cover date, both on the cell and where print-sheet subtitles
+    // splice it into text. Excel number-format syntax (not .NET's "MMM dd, yyyy").
+    private const string CoverDateFormat = "mmm dd, yyyy";
+
+    /// <summary>
+    /// Writes the Cover date as a real date with an explicit date format, not a string. A
+    /// formatted date cell keeps its format when a user types a new date over it; a General
+    /// text cell instead gets Excel's own short format ("12-Dec-26") on that edit. Re-asserts
+    /// the format on update so workbooks generated with the old text cell convert.
+    /// </summary>
+    private static void WriteCoverDate(IXLWorksheet coverWs, DateTime headerDate)
+    {
+        var cell = coverWs.Cell(CoverDateCell);
+        cell.Value = headerDate.Date;
+        cell.Style.NumberFormat.Format = CoverDateFormat;
+    }
+
+    /// <summary>
+    /// Formula fragment for the Cover date as text. String concatenation (&amp;) reads a date
+    /// cell's serial number, not its display ("PRODUCT PRICING 46368"); TEXT formats a date and
+    /// passes a text value through unchanged, so the subtitle is right however A17 was edited.
+    /// </summary>
+    private static string CoverDateTextFormula => $"TEXT(Cover!{CoverDateCell},\"{CoverDateFormat}\")";
+
     private static void BuildCoverSheet(IXLWorkbook wb, string projectName, string projectNumber, string projectLocation, DateTime headerDate)
     {
         var ws = wb.Worksheets.Add("Cover");
@@ -412,7 +436,7 @@ public static class CountsWorkbookService
         // until the next GenerateUpdate (which overwrites it with the current settings date).
         var dateRange = ws.Range("A17:C17");
         dateRange.Merge();
-        ws.Cell(CoverDateCell).Value = headerDate.ToString("MMM dd, yyyy");
+        WriteCoverDate(ws, headerDate);
         StyleCenteredTitle(dateRange, fontSize: 12, bold: true);
         ws.Row(17).Height = 17.5;
 
@@ -2624,7 +2648,7 @@ public static class CountsWorkbookService
 
         // Merge the title/subtitle/substitutions banner across all 11 visible columns (was 9,
         // before the two Client columns were added).
-        WritePrintSheetTitle(ws, 11, $"\"PRODUCT PRICING \"&Cover!{CoverDateCell}");
+        WritePrintSheetTitle(ws, 11, $"\"PRODUCT PRICING \"&{CoverDateTextFormula}");
         ws.TabColor = XLColor.FromHtml("#FF8ED973");
 
         int headerRow = 6;
@@ -3212,7 +3236,7 @@ public static class CountsWorkbookService
 
         ApplyPrintSheetDefaults(ws);
 
-        WritePrintSheetTitle(ws, 8, $"\"PHASE {phase} PRODUCT PRICING \"&Cover!{CoverDateCell}");
+        WritePrintSheetTitle(ws, 8, $"\"PHASE {phase} PRODUCT PRICING \"&{CoverDateTextFormula}");
         ws.TabColor = XLColor.FromHtml("#FF8ED973");
 
         int headerRow = 6;
