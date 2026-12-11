@@ -20,8 +20,8 @@ namespace TurboSuite.Dmx
     public static class DmxParameterNames
     {
         // ── DMX fixture (OST_LightingFixtures) — ANY channelized fixture, not just linear tape ────────
-        // A lighting fixture is a DMX fixture iff Channels > 0 — this covers linear tape/sheet/landscape
-        // AND point downlights alike (confirmed 2026-06-25).
+        // A lighting fixture is a DMX fixture iff its Dimming Protocol is DMX (ParameterHelper.IsDmx) —
+        // linear tape/sheet/landscape AND point downlights alike. DMX Channels is the channel count only.
 
         /// <summary>The one designer-set instance param grouping fixtures into control zones (native
         /// Properties; template shared param). A fixture with no value is "unassigned". Now
@@ -30,8 +30,8 @@ namespace TurboSuite.Dmx
         public const string ControlZone = ParameterNames.ControlZone;
 
         /// <summary>Integer DMX channel count (1 single … 6 RGBATW) — the ONE shared param used on both
-        /// fixtures and decoders (confirmed 2026-06-25): on a fixture it's the channels consumed and > 0
-        /// marks it a DMX fixture; on a decoder it's the output count (see decoder section below).</summary>
+        /// fixtures and decoders (confirmed 2026-06-25): on a fixture it's the channels consumed (membership
+        /// is Dimming Protocol, not this count); on a decoder it's the output count (see decoder section below).</summary>
         public const string DmxChannels = "DMX Channels";
 
         /// <summary>Run length in feet — existing <c>Linear Length</c>. <b>0 for point fixtures</b>

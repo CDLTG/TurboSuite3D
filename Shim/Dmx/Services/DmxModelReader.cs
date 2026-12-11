@@ -7,7 +7,6 @@ using TurboSuite.Dmx.Input;
 using TurboSuite.Dmx.Services;
 using TurboSuite.Shared.Constants;
 using TurboSuite.Shared.Helpers;
-using TurboSuite.Zones.Services;
 
 namespace TurboSuite.Dmx.Services
 {
@@ -37,7 +36,7 @@ namespace TurboSuite.Dmx.Services
             };
         }
 
-        // ── DMX fixtures (OST_LightingFixtures with a DMX Channels value) ──────────────────────────
+        // ── DMX fixtures (OST_LightingFixtures whose Dimming Protocol is DMX) ──────────────────────
         private List<DmxFixtureReading> ReadFixtures()
         {
             var result = new List<DmxFixtureReading>();
@@ -55,8 +54,9 @@ namespace TurboSuite.Dmx.Services
                 // TurboZones' protocol-based routing on a mis-authored fixture, silently dropping its
                 // circuit. Now DMX Channels is read for the math only; a DMX fixture with 0 channels flows
                 // through to be reported as a zero-channel error by DmxZoneBuilder.)
-                // Read instance→type (either binding), then the shared canonical test (case/whitespace-blind).
-                if (!DimmingModuleResolver.Is(ReadStringIT(fi, ParameterNames.DimmingProtocol), "DMX")) continue;
+                // The one shared test (type param, case/whitespace-blind), so this read agrees with the
+                // placement, circuiting and zone-color sites on which fixtures are DMX.
+                if (!ParameterHelper.IsDmx(fi)) continue;
 
                 // DMX Channels is typically a TYPE param; Control Zone is instance. Read both with an
                 // instance→type fallback so the reader works however the shared params are bound.
