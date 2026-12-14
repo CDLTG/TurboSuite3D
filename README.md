@@ -52,7 +52,7 @@ The "TurboSuite" ribbon tab has five panels:
 | Button | Shortcut | Description |
 |--------|----------|-------------|
 | [TurboSnoop](Shim/Snoop/README.md) | `TS` | Selection-aware: snoop your own element's host (churn/orphan risk), or pick a linked family to list the Visibility/Graphics checkboxes it draws under |
-| [TurboTag](Shim/Tag/README.md) | `TT` | Batch-place type tags on selected lighting fixtures |
+| [TurboTag](Shim/Tag/README.md) | `TT` | Batch-place type tags on selected lighting fixtures, devices, and shade motors |
 | [TurboWire](Shim/Wire/README.md) | `WW` | Create arc/spline wires between fixtures |
 | [TurboBubble](Shim/Bubble/README.md) | `TB` | Place switchleg tag and stub wire on a fixture |
 | [TurboDriver](Shim/Driver/README.md) | `TD` | Deploy power supplies for selected RPS fixtures |
@@ -102,7 +102,7 @@ TurboSuite expects certain families, parameters, and annotation types to be load
 |----------|---------|
 | Lighting Fixtures (`OST_LightingFixtures`) | TurboTag, TurboWire, TurboBubble, TurboDriver, TurboZones, TurboDocs, TurboMask, TurboFixtureFilter, TurboDMX, TurboDALI |
 | Lighting Devices (`OST_LightingDevices`) | TurboTag, TurboDriver, TurboNumber, TurboZones, TurboDocs, TurboMask, TurboNudge, TurboDMX, TurboDALI |
-| Electrical Fixtures (`OST_ElectricalFixtures`) | TurboWire, TurboBubble, TurboZones, TurboMask |
+| Electrical Fixtures (`OST_ElectricalFixtures`) | TurboTag (shade motors), TurboWire, TurboBubble, TurboZones, TurboMask |
 | Electrical Equipment (`OST_ElectricalEquipment`) | TurboWire, TurboNumber, TurboZones, TurboMask |
 
 ### Common Custom Parameters
@@ -133,6 +133,7 @@ TurboSuite selects tag families by their **`TurboSuite Role` type parameter**, n
 | `FixtureSwitchlegTag` | Lighting Fixture Tags | TurboBubble |
 | `RemoteSwitchlegTag` | Lighting Fixture Tags | TurboBubble |
 | `ElectricalSwitchlegTag` | Electrical Fixture Tags | TurboBubble |
+| `ShadeTag` | Electrical Fixture Tags | TurboTag |
 | `SwitchIdTag` | Lighting Device Tags | TurboTag, TurboDriver |
 | `KeypadTag` | Lighting Device Tags | TurboTag |
 | `DeviceSwitchlegTag` | Lighting Device Tags | TurboDriver |

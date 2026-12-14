@@ -16,8 +16,8 @@ using TurboSuite.Tag.Views;
 namespace TurboSuite.Tag;
 
 /// <summary>
-/// TurboTag — batch-places type tags on selected lighting fixtures, devices, and electrical
-/// fixtures. Preconditions: tag families per CLAUDE.md must be loaded; selection must contain
+/// TurboTag — batch-places type tags on selected lighting fixtures, devices (power supplies, keypads),
+/// and shade motors. Preconditions: tag families per CLAUDE.md must be loaded; selection must contain
 /// at least one supported instance. Works in both 3D-hosted and 2D-drafting workflows.
 ///
 /// <para><b>Worksharing:</b> before placing anything, the run leases every tag in the active view on the
@@ -55,14 +55,16 @@ public class TagCommand : IExternalCommand
             var selectedFixtures = FixtureSelectionService.GetSelectedLightingFixtures(doc, selectedIds);
             var selectedPowerSupplies = FixtureSelectionService.GetSelectedPowerSupplies(doc, selectedIds);
             var selectedKeypads = FixtureSelectionService.GetSelectedKeypads(doc, selectedIds);
-            if (selectedFixtures.Count == 0 && selectedPowerSupplies.Count == 0 && selectedKeypads.Count == 0)
+            var selectedShades = FixtureSelectionService.GetSelectedShades(doc, selectedIds);
+            if (selectedFixtures.Count == 0 && selectedPowerSupplies.Count == 0 && selectedKeypads.Count == 0
+                && selectedShades.Count == 0)
             {
-                TaskDialog.Show("TurboTag", "No lighting fixtures, power supplies, or keypads selected.\nSelect at least one.");
+                TaskDialog.Show("TurboTag", "No lighting fixtures, power supplies, keypads, or shades selected.\nSelect at least one.");
                 return Result.Cancelled;
             }
 
             var taggedIds = new HashSet<ElementId>(selectedFixtures.Concat(selectedPowerSupplies).Concat(selectedKeypads)
-                .Select(f => f.Id));
+                .Concat(selectedShades).Select(f => f.Id));
             var existingTagIds = new FilteredElementCollector(doc, doc.ActiveView.Id)
                 .OfClass(typeof(IndependentTag))
                 .Cast<IndependentTag>()
@@ -145,7 +147,7 @@ public class TagCommand : IExternalCommand
                     return Result.Cancelled;
                 }
 
-                PlacePowerSupplyTags(doc, selectedPowerSupplies, switchIdTagType);
+                PlaceCenteredTags(doc, selectedPowerSupplies, switchIdTagType, "TurboTag - Place Power Supply Tags");
             }
 
             if (selectedKeypads.Count > 0)
@@ -160,6 +162,20 @@ public class TagCommand : IExternalCommand
                 FamilySymbol? keypadTwoGangTagType = TagTypeService.GetKeypadTagType(doc, TagConstants.KeypadTwoGangTypeName);
 
                 PlaceKeypadTags(doc, selectedKeypads, keypadTagType, keypadTwoGangTagType, g);
+            }
+
+            if (selectedShades.Count > 0)
+            {
+                FamilySymbol? shadeTagType = TagTypeService.GetShadeTagType(doc);
+                if (shadeTagType == null)
+                {
+                    TaskDialog.Show("TurboTag", $"No {Roles.Label(Roles.ShadeTag)} found.\nLoad a tag family whose '{ParameterNames.TurboSuiteRole}' is '{Roles.ShadeTag}'.");
+                    return Result.Cancelled;
+                }
+
+                // The tag reads Circuit Number and sits on the motor's center; the family's
+                // "Rotate with component" carries the rotation, so no offset or turn here.
+                PlaceCenteredTags(doc, selectedShades, shadeTagType, "TurboTag - Place Shade Tags");
             }
 
             ReportFailures(uidoc);
@@ -298,7 +314,10 @@ public class TagCommand : IExternalCommand
         return successCount;
     }
 
-    private int PlacePowerSupplyTags(Document doc, List<FamilyInstance> powerSupplies, FamilySymbol tagType)
+    /// <summary>Tag each element at its own center with no offset — power supplies (Switch ID) and shade
+    /// motors (Circuit Number). A point family's center is its location point; a line-based one's is its
+    /// line's midpoint.</summary>
+    private int PlaceCenteredTags(Document doc, List<FamilyInstance> elements, FamilySymbol tagType, string transactionName)
     {
         int successCount = 0;
         View activeView = doc.ActiveView;
@@ -306,7 +325,7 @@ public class TagCommand : IExternalCommand
         ElementId viewId = activeView.Id;
         string tagRole = ParameterHelper.GetRole(tagType);
 
-        using (var trans = new Transaction(doc, "TurboTag - Place Power Supply Tags"))
+        using (var trans = new Transaction(doc, transactionName))
         {
             var failureOptions = trans.GetFailureHandlingOptions();
             failureOptions.SetFailuresPreprocessor(new TagFailurePreprocessor());
@@ -314,11 +333,11 @@ public class TagCommand : IExternalCommand
 
             trans.Start();
 
-            foreach (FamilyInstance device in powerSupplies)
+            foreach (FamilyInstance element in elements)
             {
-                DeleteExistingTags(doc, device.Id, viewId, tagRole);
+                DeleteExistingTags(doc, element.Id, viewId, tagRole);
 
-                if (TryPlacePowerSupplyTag(doc, device, tagTypeId, viewId))
+                if (TryPlaceCenteredTag(doc, element, tagTypeId, viewId))
                 {
                     successCount++;
                 }
@@ -330,27 +349,26 @@ public class TagCommand : IExternalCommand
         return successCount;
     }
 
-    private bool TryPlacePowerSupplyTag(Document doc, FamilyInstance device, ElementId tagTypeId, ElementId viewId)
+    private bool TryPlaceCenteredTag(Document doc, FamilyInstance element, ElementId tagTypeId, ElementId viewId)
     {
         try
         {
-            if (device.Location is not LocationPoint locPoint)
-                return Fail(device, "no location point");
+            XYZ? location = GeometryHelper.GetFixtureLocation(element);
+            if (location == null)
+                return Fail(element, "no location");
 
-            XYZ location = locPoint.Point;
-
-            var reference = new Reference(device);
+            var reference = new Reference(element);
             IndependentTag? tag = IndependentTag.Create(
                 doc, tagTypeId, viewId, reference,
                 addLeader: false,
                 TagOrientation.Horizontal,
                 location);
 
-            return tag != null || Fail(device, "Revit did not create the tag");
+            return tag != null || Fail(element, "Revit did not create the tag");
         }
         catch (Exception ex)
         {
-            return Fail(device, ex.Message);
+            return Fail(element, ex.Message);
         }
     }
 

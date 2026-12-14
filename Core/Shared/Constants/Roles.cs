@@ -44,6 +44,7 @@ public static class Roles
     public const string RunLengthTag = "RunLengthTag";
     public const string SwitchIdTag = "SwitchIdTag";
     public const string KeypadTag = "KeypadTag";
+    public const string ShadeTag = "ShadeTag";              // Electrical Fixture tag on a ShadeMotor (Circuit Number)
     public const string DeviceTypeTag = "DeviceTypeTag";
     public const string FixtureSwitchlegTag = "FixtureSwitchlegTag";
     public const string RemoteSwitchlegTag = "RemoteSwitchlegTag";
@@ -93,6 +94,7 @@ public static class Roles
             [RunLengthTag] = "Lighting Fixture (Run Length) tag",
             [SwitchIdTag] = "Lighting Device (Switch ID) tag",
             [KeypadTag] = "Lighting Device (Keypad) tag",
+            [ShadeTag] = "Electrical Fixture (Shade) tag",
             [DeviceTypeTag] = "Lighting Device (Type) tag",
             [FixtureSwitchlegTag] = "Lighting Fixture (Switchleg) tag",
             [RemoteSwitchlegTag] = "Lighting Fixture (Remote Switchleg) tag",
@@ -124,7 +126,7 @@ public static class Roles
         {
             Sconce, Chandelier, PictureLight, WallVertical, CeilingFan, ExhaustFan, FireplaceIgniter,
             Receptacle, Switch, Keypad, DriverPlaceholder, HybridRepeater, ClearConnectGateway, ShadeMotor,
-            FixtureTypeTag, LinearTag, RunLengthTag, SwitchIdTag, KeypadTag, DeviceTypeTag,
+            FixtureTypeTag, LinearTag, RunLengthTag, SwitchIdTag, KeypadTag, ShadeTag, DeviceTypeTag,
             FixtureSwitchlegTag, RemoteSwitchlegTag, ElectricalSwitchlegTag, DeviceSwitchlegTag,
             LinearFeedTag, LinearFeedDetail, DmxDecoderDetail, DmxDriverDetail, DmxInterfaceDetail,
             DmxProcessorDetail, DmxTerminatorDetail, DmxWireMarkAnnotation,

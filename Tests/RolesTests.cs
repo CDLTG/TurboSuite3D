@@ -23,6 +23,7 @@ namespace TurboSuite.Tests.Shared
         [InlineData("fixturetypetag", Roles.FixtureTypeTag)] // finder role, same rules
         [InlineData(" ElectricalSwitchlegTag ", Roles.ElectricalSwitchlegTag)]
         [InlineData("dmxwiremarkannotation", Roles.DmxWireMarkAnnotation)]
+        [InlineData("shadetag", Roles.ShadeTag)]
         public void KnownValue_ReturnsCanonicalSpelling(string raw, string expected)
             => Assert.Equal(expected, Roles.Canonicalize(raw));
 
@@ -51,6 +52,7 @@ namespace TurboSuite.Tests.Shared
         [Theory]
         [InlineData(Roles.FixtureTypeTag, "Lighting Fixture (Type) tag")]
         [InlineData(Roles.ElectricalSwitchlegTag, "Electrical Fixture (Switchleg) tag")]
+        [InlineData(Roles.ShadeTag, "Electrical Fixture (Shade) tag")]
         [InlineData(Roles.Sconce, Roles.Sconce)]     // classify role: no label, falls back to token
         [InlineData("gibberish", "gibberish")]
         public void Label_ReturnsFinderPhraseOrTokenFallback(string role, string expected)

@@ -14,6 +14,7 @@ Tag families are matched by their `TurboSuite Role` type parameter, not by famil
 | Line-based, **Combined Forced** | `RunLengthTag` | All selected linears as one run regardless of adjacency — for curved end-caps / geometry that breaks adjacency detection |
 | Line-based, **vertical** (tape run up a wall) | `LinearTag` / `RunLengthTag` | Same Up/Down/Combined prompt picks the tag type; position is auto — offset along the wall normal past the symbol |
 | Face-based (wall sconce) | `FixtureTypeTag` | Auto — offset along wall normal |
+| Shade motor (Electrical Fixture, `Role=ShadeMotor`) | `ShadeTag` | None — placed on the motor's center (location point, or line midpoint); the family's *Rotate with component* turns it |
 
 Point/face offsets are computed from each fixture's `Symbol Length`, `Symbol Width`, and the type-mark text width.
 
@@ -34,6 +35,7 @@ Every tag offset is a 1/4" = 1'-0" reference value scaled by `K = view.Scale / 4
 | `RunLengthTag` | Combined — needs `Tag_Top` / `Tag_Bottom`, label bound to `Run Length` |
 | `SwitchIdTag` | Power-supply devices |
 | `KeypadTag` | Keypads — needs type `2. Two Gang` for two-gang |
+| `ShadeTag` | Shade motors — an Electrical Fixture Tag whose label is `Circuit Number` (blank until the shade is circuited; fills in live once TurboWire circuits it) |
 
 | Parameter | On | Purpose |
 |---|---|---|
@@ -42,4 +44,4 @@ Every tag offset is a 1/4" = 1'-0" reference value scaled by `K = view.Scale / 4
 | `Run Length` | Linear fixture instance | Summed run length on the lead fixture, cleared on others (Combined) |
 | `Linear Length` | Linear fixture instance | Per-fixture length, summed for Combined |
 
-Keypads are identified by their `TurboSuite Role` type parameter (`Keypad`; see `Core/Shared/Constants/Roles.cs`); power supplies by presence of the `Sub-Driver Power` type param. Tag families are likewise found by Role (the roles above), not by family name.
+Keypads are identified by their `TurboSuite Role` type parameter (`Keypad`; see `Core/Shared/Constants/Roles.cs`), shade motors by `ShadeMotor` (`ShadeCircuitClassifier.IsShadeMotor`, the identity TurboWire and TurboZones share); power supplies by presence of the `Sub-Driver Power` type param. Tag families are likewise found by Role (the roles above), not by family name.

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Autodesk.Revit.DB;
 using TurboSuite.Shared.Constants;
 using TurboSuite.Shared.Helpers;
+using TurboSuite.Shared.Services;
 
 namespace TurboSuite.Tag.Services;
 
@@ -68,5 +69,28 @@ internal static class FixtureSelectionService
         }
 
         return keypads;
+    }
+
+    /// <summary>Shade motors: Electrical Fixtures carrying the <c>ShadeMotor</c> role — the same identity
+    /// TurboWire and TurboZones use (<see cref="ShadeCircuitClassifier.IsShadeMotor"/>).</summary>
+    public static List<FamilyInstance> GetSelectedShades(Document doc, ICollection<ElementId> selectedIds)
+    {
+        if (selectedIds.Count == 0)
+            return new List<FamilyInstance>();
+
+        var electricalFixtureCategoryId = new ElementId(BuiltInCategory.OST_ElectricalFixtures);
+        var shades = new List<FamilyInstance>();
+
+        foreach (ElementId id in selectedIds)
+        {
+            if (doc.GetElement(id) is FamilyInstance fi &&
+                fi.Category?.Id == electricalFixtureCategoryId &&
+                ShadeCircuitClassifier.IsShadeMotor(fi))
+            {
+                shades.Add(fi);
+            }
+        }
+
+        return shades;
     }
 }

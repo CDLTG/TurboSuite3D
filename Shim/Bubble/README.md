@@ -12,6 +12,7 @@ Every offset is a 1/4" = 1'-0" reference value scaled by `K = view.Scale / 48` o
 
 - **Lighting fixture** — pick the fixture's **existing tag** (not the fixture), then a second point sets the tag side (left/right). A `Remote Power Supply` type routes to the directional remote tag (`Switchleg Left` / `Switchleg Right`) instead of the standard one.
 - **Electrical fixture** — pick the fixture directly; a direction point places the tag. Vertical families (exhaust, fireplace igniter) place up/down, others left/right.
+- **Shade motors are not pickable** (`BubbleSelectionFilter` refuses an Electrical Fixture with `Role=ShadeMotor`). A shade takes no switchleg: TurboWire circuits it one-per-circuit onto a shade location, and TurboTag tags it with its circuit number.
 
 ### Linear point fixtures (light bars)
 

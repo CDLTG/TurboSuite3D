@@ -85,6 +85,26 @@ internal static class TagTypeService
         return tagType;
     }
 
+    public static FamilySymbol? GetShadeTagType(Document doc)
+    {
+        string cacheKey = "_shade";
+
+        if (IsSameDocument(doc) && _cachedKeypadTagTypeIds.TryGetValue(cacheKey, out var cachedId))
+        {
+            var cached = doc.GetElement(cachedId) as FamilySymbol;
+            if (cached != null && cached.IsValidObject)
+                return cached;
+        }
+
+        var tagType = ParameterHelper.FindByRole(
+            doc, BuiltInCategory.OST_ElectricalFixtureTags, Roles.ShadeTag);
+
+        if (tagType != null)
+            _cachedKeypadTagTypeIds[cacheKey] = tagType.Id;
+
+        return tagType;
+    }
+
     public static FamilySymbol? GetCombinedLinearTagType(Document doc, string typeName)
     {
         if (IsSameDocument(doc) && _cachedCombinedLinearTagTypeIds.TryGetValue(typeName, out var cachedId))
