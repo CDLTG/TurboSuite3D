@@ -35,8 +35,10 @@ internal static class LinearFeedPlacementService
         // regardless of which way the fixture line was drawn.
         var perpDir = new XYZ(-Math.Sin(rotation), Math.Cos(rotation), 0);
 
-        // Line-based detail items must lie in the view's drafting plane.
-        var viewZ = view.Origin.Z;
+        // Line-based detail items must lie exactly in the plan's drafting plane, which is the view level's
+        // ProjectElevation. Not view.Origin.Z: TurboSpike (Revit 2024, RCP) read Origin.Z a foot below the
+        // level, and NewFamilyInstance threw "The line is not in the plane of view" there.
+        var viewZ = (view as ViewPlan)?.GenLevel?.ProjectElevation ?? view.Origin.Z;
         var connector = new XYZ(placement.FixturePoint.X, placement.FixturePoint.Y, viewZ);
 
         // Detail leader anchor: 1" off the fixture line on the family-default ("down") side.

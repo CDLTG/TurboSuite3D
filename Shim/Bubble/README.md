@@ -26,6 +26,8 @@ A line-based family with a boxed plan symbol (`Symbol Length` and `Symbol Width`
 
 The same family **on a `Remote Power Supply` is functionally tape** and stays on `LineBasedPlacementCalculator`, as do tape itself and wall-hosted or plumb runs. TurboTag treats these hybrid families as line-based in both modes.
 
+With dynamic driver tags off, that path places the static linear feed (`LinearFeedPlacementService`). Its line-based leader must lie **exactly** in the plan's drafting plane, the view level's `ProjectElevation`. `View.Origin.Z` is not that plane: a spike read it 1′ below the level in an RCP, and `NewFamilyInstance` threw "The line is not in the plane of view".
+
 **Authoring requirement:** the wire end is measured as `connector ± half length`, so the connector must sit at the line's midpoint unless the type uses a remote power supply, where it belongs at the feed end like tape. Drive the connector's position from the line's start with a `Connector Offset` formula: `if(Remote Power Supply, 0, Length / 2)`. TurboWire's end-to-end routing relies on the same centered connector. The code reads the connector's actual position, not this parameter (TurboMask uses it only as a fallback for a family with no connector).
 
 ### Chandeliers / decorative pendants
