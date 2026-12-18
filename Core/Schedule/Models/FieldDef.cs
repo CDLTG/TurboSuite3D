@@ -61,7 +61,7 @@ public class FieldDef
     public bool IsUrlList { get; }
 
     /// <summary>The closed authoring vocabulary for a matched-text field, or null for free entry. When set,
-    /// the form renders a pick-only drop-down and the workbook a list validation. The field's owner holds
+    /// the form renders a pick-only drop-down. The field's owner holds
     /// the list (Dimming Protocol → <see cref="DimmingModuleResolver.AcceptedProtocols"/>).</summary>
     public IReadOnlyList<string> Choices { get; }
 

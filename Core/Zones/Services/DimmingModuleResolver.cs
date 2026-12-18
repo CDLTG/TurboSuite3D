@@ -107,7 +107,7 @@ namespace TurboSuite.Zones.Services
 
         /// <summary>
         /// Every protocol the map recognizes, sorted — the authoring vocabulary. TurboSchedule's
-        /// workbook drop-down is built from this so it cannot offer a value TurboZones would flag.
+        /// Dimming Protocol drop-down is built from this so it cannot offer a value TurboZones would flag.
         /// </summary>
         public static IReadOnlyList<string> AcceptedProtocols { get; } =
             Map.Keys.OrderBy(k => k, StringComparer.OrdinalIgnoreCase).ToList();

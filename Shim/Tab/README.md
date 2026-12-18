@@ -8,7 +8,7 @@ Colors each open Revit document tab so projects are distinguishable at a glance 
 2. Hook `LayoutUpdated` to catch tab open/close/reorder.
 3. Match each `TabItem` to an open `Document` via MFC document-pointer reflection.
 4. Assign a color from the 10-color palette; a document keeps its color for the session even if closed and reopened. Colors wrap after 10 (doc 11 → index 1).
-5. Restore original tab styles on toggle-off — cached at first modification. Never `ClearValue(StyleProperty)` (see CLAUDE.md).
+5. Restore original tab styles on toggle-off — cached at first modification; never `ClearValue(StyleProperty)`.
 
 ## Palette / styling
 

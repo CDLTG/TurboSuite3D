@@ -5,7 +5,7 @@ Background process that applies staged updates after Revit closes.
 ## What It Does
 
 - Waits for all Revit instances to exit (up to 2 minutes)
-- Copies staged files from `%LOCALAPPDATA%\TurboSuite\Staging\` to the Revit addins folder
+- Copies staged files from `%LOCALAPPDATA%\TurboSuite\{ver}\Staging\` to that version's Revit addins folder (one updater per channel, version-matched: net48 for 2024, net10 for 2025/2026)
 - Updates the local `version.txt` to match the new version
 - **Retires stale files** listed in the staged `retire.txt`, if present (see below)
 - Cleans up the staging folder
@@ -30,4 +30,4 @@ replacement (or the version that no longer needs it) is already in place.
 
 ## How It Runs
 
-Users never launch this directly. TurboSuite automatically launches `TurboSuiteUpdater.exe` when the user accepts an update and closes Revit. The update is applied silently and takes effect on the next Revit launch.
+Users never launch this directly. On Revit launch, `UpdateService` reads the channel's `config.json`, stages any newer build to `Staging\`, and prompts. If the user accepts, TurboSuite launches `TurboSuiteUpdater.exe`, which applies the update silently after Revit closes; it takes effect on the next launch. A skipped update stays staged and prompts again on the next launch.

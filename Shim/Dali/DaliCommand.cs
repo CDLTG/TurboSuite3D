@@ -14,7 +14,7 @@ namespace TurboSuite.Dali
 {
     /// <summary>
     /// TurboDALI — the standalone DALI addressing command. Owns DALI end to end: collect DALI fixtures, group
-    /// Control Zones into loops, declare each loop's panel ZONE, and assign + write back per-unit addresses
+    /// Control Zones into loops, assign each loop its panel location, and assign + write back per-unit addresses
     /// (with a job-wide numbering lock). TurboZones stays a pure consumer of the resulting demand + placement.
     /// It is the <b>sole writer</b> of the DALI schema (the transitional TurboZones DALI tab is gone).
     ///

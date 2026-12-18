@@ -7,7 +7,7 @@ namespace TurboSuite.Tab;
 /// <summary>
 /// TurboTab — toggles document tab coloring by walking Revit's AvalonDock visual tree.
 /// Caches original <c>TabItem.Style</c> before modification and restores on toggle-off
-/// (see CLAUDE.md WPF Patterns — never use <c>ClearValue(StyleProperty)</c>).
+/// (never <c>ClearValue(StyleProperty)</c> — see Shim/Tab/README.md).
 /// </summary>
 [Transaction(TransactionMode.Manual)]
 public class TabCommand : IExternalCommand

@@ -24,7 +24,7 @@ namespace TurboSuite.Tests.Zones
 
     public class DimmingModuleResolverTests
     {
-        /// <summary>The authoring vocabulary TurboSchedule's workbook drop-down is built from. Pinned so
+        /// <summary>The authoring vocabulary TurboSchedule's Dimming Protocol drop-down is built from. Pinned so
         /// adding or dropping a protocol is a deliberate, visible change — and every listed value must
         /// resolve to something other than an authoring gap.</summary>
         [Fact]

@@ -38,7 +38,7 @@ public static class ParameterNames
 
     /// <summary>
     /// The one designer-set instance parameter grouping fixtures into control zones for a zone/loop-based
-    /// control subsystem (DMX today, DALI next). A blank value is "unassigned". Protocol-agnostic:
+    /// control subsystem (TurboDMX and TurboDALI). A blank value is "unassigned". Protocol-agnostic:
     /// <see cref="DimmingProtocol"/> routes which subsystem owns a fixture, and this names the zone
     /// within it. Template shared param, bound per-family to DMX/DALI fixtures only.
     /// <c>DmxParameterNames.ControlZone</c> aliases this so the two subsystems key on one string.
@@ -46,11 +46,12 @@ public static class ParameterNames
     public const string ControlZone = "Control Zone";
 
     /// <summary>
-    /// TurboDALI's per-circuit design address — the <c>L{loop}-{load##}</c> label (e.g. <c>L2-01</c>) written
-    /// back to every element on a DALI circuit (its tape/downlight fixtures AND the remote driver/decoder
-    /// device). A shared, instance-bound, taggable String param authored manually in the firm shared-param
-    /// file (Phase 0), bound to <b>both Lighting Fixtures and Lighting Devices</b> so the driver device can
-    /// carry the label too. A design/commissioning label, not a hardware DALI short address (0–63).
+    /// TurboDALI's write-back target — the <c>L{loop#}-{short##}</c> label (e.g. <c>L2-00</c>), where
+    /// <c>##</c> <b>is</b> the zero-based DALI hardware short address (0–63). Written <b>per addressable
+    /// unit</b> onto that unit's one element — the driver device, or a self-driven downlight fixture; a
+    /// driver's tape fixtures carry none, and stale values are cleared. A shared, instance-bound, taggable
+    /// String param authored manually in the firm shared-param file, bound to <b>both Lighting Fixtures and
+    /// Lighting Devices</b> so the driver device can carry it. See <c>Shim/Dali/README.md</c>.
     /// </summary>
     public const string DaliAddress = "DALI Address";
 
@@ -74,18 +75,87 @@ public static class ParameterNames
     /// <b>Read-only to add-in code</b> — the sole writer is the family author.
     /// </summary>
     public const string TurboSuiteRole = "TurboSuite Role";
+
+    /// <summary>
+    /// Matched text, used as an identity: case and surrounding whitespace don't distinguish types. Every
+    /// site that groups, keys or looks up by Type Mark goes through
+    /// <see cref="TurboSuite.Shared.Helpers.TypeMarkText"/>, never the raw string. Natural-sort
+    /// <i>ordering</i> stays <c>NaturalStringComparer</c>.
+    /// </summary>
     public const string TypeMark = "Type Mark";
+
+    /// <summary>
+    /// Type parameter naming a fixture's or driver's dimming protocol. Matched text: compare only through
+    /// <see cref="TurboSuite.Zones.Services.DimmingModuleResolver.Canonical"/>, which is case- and
+    /// whitespace-blind and literal on hyphens; an off-list value canonicalizes to null and never matches a
+    /// driver. Three readers:
+    /// <list type="bullet">
+    /// <item>TurboDriver / TurboRPS driver selection: a hard gate, so the driver's protocol must equal the
+    /// fixture's.</item>
+    /// <item>TurboZones / TurboDocs module type, via <see cref="TurboSuite.Zones.Services.DimmingModuleResolver"/>.
+    /// It is not an identity map (MLV rides an ELV module; WIFI and CCX ride none; DMX and DALI hardware is
+    /// counted by their subsystems). The rules live there.</item>
+    /// <item>DMX / DALI subsystem membership (<c>ParameterHelper.IsDmx</c> / <c>IsDali</c>), which routes a
+    /// fixture to TurboDMX or TurboDALI. It replaced the old <c>DMX Channels &gt; 0</c> test.</item>
+    /// </list>
+    /// </summary>
     public const string DimmingProtocol = "Dimming Protocol";
     public const string DimmingRange = "Dimming Range";
+
+    /// <summary>
+    /// Text type parameter (legacy Double/Integer values are read too). Matched text: compare through
+    /// <see cref="TurboSuite.Shared.Helpers.VoltageText.MatchKey"/>, and parse a number through
+    /// <see cref="TurboSuite.Shared.Helpers.VoltageText.TryParseVolts"/>. A single voltage
+    /// (<c>24 V</c>, <c>24VDC</c>) keys to its number. Anything else keys to its trimmed text, and
+    /// blank or zero means undeclared. Read by TurboDriver / TurboRPS (a hard gate) and by TurboDMX
+    /// driver discovery.
+    /// </summary>
     public const string Voltage = "Voltage";
+
+    /// <summary>
+    /// Driver type parameter: the most fixtures one driver may carry. <c>0</c> means no limit. TurboDriver
+    /// packing only.
+    /// </summary>
     public const string MaximumFixtures = "Maximum Fixtures";
     public const string Power = "Power";
     public const string PowerPerLength = "Power Per Length";
     public const string SubDriverPower = "Sub-Driver Power";
+
+    /// <summary>
+    /// Driver type parameter, a <b>Percentage</b>: the largest fraction of rated <c>Power</c> to load to
+    /// (80 % reads as 0.8). A missing, zero or out-of-range value means no derate (1.0). It is applied only
+    /// to the packing ceiling, <b>never</b> to the sub-driver-count validity math. Shared by TurboDriver
+    /// (<c>ParameterHelper.GetDeratingFactor</c>) and TurboDMX driver packing
+    /// (<c>TurboSuite.Dmx.DeratingFactor</c>), which follow the same rule.
+    /// </summary>
     public const string DeratingFactor = "Derating Factor";
     public const string RemotePowerSupply = "Remote Power Supply";
+
+    /// <summary>
+    /// Matched text: one or more cut-sheet sources (URLs or paths) joined with <c>|</c>, never a comma.
+    /// Read and write only through <see cref="TurboSuite.Shared.Helpers.SheetListText"/>. TurboDocs
+    /// fetches every entry. TurboSchedule edits one entry per line, and its ↗ opens every entry.
+    /// </summary>
     public const string DataSheetUrl = "Data Sheet URL";
+
+    /// <summary>
+    /// Matched text, an open set. Every site that <i>matches</i> manufacturers goes through
+    /// <see cref="TurboSuite.Shared.Helpers.ManufacturerText.MatchKey"/>: TurboDriver's preference, Driver
+    /// Match, and Counts' Rep Lists. TurboDocs' <c>SpecFieldsMatch</c> and the Counts "Mfr changed" log stay
+    /// raw <b>on purpose</b>, because they exist to catch spelling differences.
+    /// </summary>
     public const string Manufacturer = "Manufacturer";
+
+    /// <summary>
+    /// The first of six <c>Catalog Number1</c>–<c>6</c> / <c>Catalog Qty1</c>–<c>6</c> pairs. The qty side is
+    /// a length-token, cut-list and quantity mini-grammar, owned by
+    /// <see cref="TurboSuite.Docs.Services.CatalogLengthTokenResolver"/> (TurboDocs Counts) and pinned by its
+    /// oracle tests. Read those rather than reconstructing the rules. A second consumer,
+    /// <see cref="TurboSuite.Zones.Services.CatalogSlotTally"/>, reuses only <c>CatalogQtyParser</c> /
+    /// <c>Evaluate</c> to order a control device's parts, and rejects the <c>@ft</c> / <c>@in</c> stock-cut
+    /// modes, which need a Linear Length no keypad has. TurboDriver and TurboDMX read
+    /// <c>Catalog Number1</c> for display.
+    /// </summary>
     public const string CatalogNumber1 = "Catalog Number1";
     public const string CatalogQty1 = "Catalog Qty1";
 
@@ -111,6 +181,12 @@ public static class ParameterNames
 
     // Circuit parameters
     public const string LoadClassification = "Load Classification";
+
+    /// <summary>
+    /// <b>No longer read by TurboSuite.</b> This connector-level value used to supply the control-module type.
+    /// <see cref="DimmingProtocol"/> replaced it (see <c>DimmingModuleResolver</c> for why). The constant
+    /// remains for native-Revit use.
+    /// </summary>
     public const string LoadClassificationAbbreviation = "Load Classification Abbreviation";
 
     // Panel parameters

@@ -185,6 +185,7 @@ The TBD placeholder driver is likewise identified by Role `DriverPlaceholder` (w
 | `Power` | Double (Watts) | Total driver capacity (must be integer multiple of Sub-Driver Power) |
 | `Sub-Driver Power` | Double (Watts) | Wattage per sub-driver channel |
 | `Maximum Fixtures` | Integer | Max fixtures per driver (0 = no limit) |
+| `Derating Factor` | Percentage | Max fraction of `Power` to load to (80 % → 0.8; missing/0/out-of-range = no derate). Applied **only to the packing ceiling**, never to the `Power`/`Sub-Driver Power` validity math. TurboDMX driver packing follows the same rule |
 | `Manufacturer` | Text | For manufacturer-match scoring, via `ManufacturerText.MatchKey` |
 | `Dimming Protocol` | Text | For protocol-match scoring |
 | `Voltage` | Text (legacy Double/Integer read too) | Voltage hard gate, via `VoltageText.MatchKey` |

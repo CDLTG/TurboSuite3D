@@ -17,7 +17,7 @@ namespace TurboSuite.Tag;
 
 /// <summary>
 /// TurboTag — batch-places type tags on selected lighting fixtures, devices (power supplies, keypads),
-/// and shade motors. Preconditions: tag families per CLAUDE.md must be loaded; selection must contain
+/// and shade motors. Preconditions: tag families per Shim/Tag/README.md must be loaded; selection must contain
 /// at least one supported instance. Works in both 3D-hosted and 2D-drafting workflows.
 ///
 /// <para><b>Worksharing:</b> before placing anything, the run leases every tag in the active view on the

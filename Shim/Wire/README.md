@@ -1,6 +1,6 @@
 # TurboWire
 
-Creates electrical circuits and routes wires between lighting/electrical fixtures. Entry `WireCommand.cs` (namespace collision — `using ElectricalWire = Autodesk.Revit.DB.Electrical.Wire;`, see CLAUDE.md); the shared circuit-info dialog + room-override live in `Shim/Shared` (`CircuitInfoService` / `CircuitInfoDialog`, decision logic in the unit-tested `Core/Circuits/CircuitRoomOverride`). Commit each wire in its own transaction (see CLAUDE.md "Wire end display").
+Creates electrical circuits and routes wires between lighting/electrical fixtures. Entry `WireCommand.cs` (namespace collision — `using ElectricalWire = Autodesk.Revit.DB.Electrical.Wire;`, see CLAUDE.md); the shared circuit-info dialog + room-override live in `Shim/Shared` (`CircuitInfoService` / `CircuitInfoDialog`, decision logic in the unit-tested `Core/Circuits/CircuitRoomOverride`). Commit each wire in its own transaction (see "Wire end display" below).
 
 ## Entry Modes
 
@@ -80,6 +80,10 @@ End selection is **nearest ends**: the one-end-per-fixture pair that minimizes t
 ### Switch Handling
 
 Switches are wired with an endpoint offset to prevent visual overlap. Wall-hosted switches offset 9" along the wall normal; unhosted switches offset 0.01" along their local Y axis. Switch selections create a single circuit across all fixture categories with the comment "switched" (no comments dialog).
+
+### Wire end display
+
+An `ElectricalWire` end vertex is pinned to the connector center (Revit puts it back there if moved). Whether Revit clips the wire at the family boundary or draws it on into the family (a "tail") is a display decision made during **post-commit regeneration**. The points passed to `ElectricalWire.Create` don't control it. So each connection is wired in its **own committed transaction**, like the manual workflow; the run is wrapped in a `TransactionGroup` for a single undo entry. Batching the wires in one transaction leaves the *last* wire's terminal end unclipped, drawn into the final element. TurboDriver's `DeploymentExecutor` wiring loop follows the same rule. The switch/sconce end nudge is in `WireCreationService`.
 
 ### Plan scale
 

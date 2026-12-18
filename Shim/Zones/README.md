@@ -287,7 +287,7 @@ Protocols fall into three categories:
 | `WIFI` | Network-controlled, rides no module. Excluded **silently**, like a switch-wired circuit |
 | `CCX` | Lutron Clear Connect Type X wireless fixtures (via the HQP7-RF gateway), rides no module. Excluded **silently**, like `WIFI`. The gateway is counted from its placed family's Role, not from this protocol |
 | `DMX` | Rides no DIN module — the `QSE-CI-DMX` is a QS-link interface in the LV compartment, and **TurboDMX** counts them. Excluded **silently, but only while TurboDMX accounts for it** (reports parts *or* a reason). If TurboDMX saw no matching fixtures at all, nothing is counting the circuit and it surfaces in **Unassigned Circuits** rather than vanishing |
-| `DALI` | Subsystem-owned (`LQSE2-1DALUNV-D` DIN module), like DMX. Excluded **silently while the DALI subsystem accounts for it**; DALI fixtures modeled with no loops declared surface the *"declare loops in TurboZones"* warning instead of vanishing |
+| `DALI` | Subsystem-owned (`LQSE2-1DALUNV-D` DIN module), like DMX. Excluded **silently while the DALI subsystem accounts for it**; DALI fixtures modeled with no loops declared surface the *"declare loops in TurboDALI"* warning instead of vanishing |
 | blank / unrecognized | Authoring gap → **Unassigned Circuits** |
 
 A circuit whose fixtures declare more than one protocol resolves to one module type (first in sorted order, so it does not depend on Revit's element enumeration order).

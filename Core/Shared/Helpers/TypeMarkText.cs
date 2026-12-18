@@ -6,8 +6,8 @@ namespace TurboSuite.Shared.Helpers;
 
 /// <summary>
 /// The one owner of how TurboSuite treats Type Mark as an <i>identity</i>: marks that differ only by case or
-/// surrounding whitespace (<c>A1</c> / <c>a1</c> / <c>A1 </c>) are one type everywhere — TurboSchedule pages,
-/// workbook sync, every TurboDocs row/grouping, TurboRPS grouping, DMX bundling. Every site that groups,
+/// surrounding whitespace (<c>A1</c> / <c>a1</c> / <c>A1 </c>) are one type everywhere — TurboSchedule pages
+/// and its Excel export, every TurboDocs row/grouping, TurboRPS grouping, DMX bundling. Every site that groups,
 /// keys, or looks up by Type Mark uses <see cref="Comparer"/> or <see cref="Key"/>, never the raw string.
 ///
 /// <para>Printed and tagged text stays as typed. Where rows merge, the row shows the group's

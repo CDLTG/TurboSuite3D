@@ -5,9 +5,9 @@ First-time setup tool for TurboSuite. Users run `TurboSuiteInstaller.exe` from t
 ## What It Does
 
 - Copies TurboSuite add-in files to the addins folder of each installed Revit version it finds a channel for (2024, 2025, 2026)
-- Writes a `config.json` to `%LOCALAPPDATA%\TurboSuite\` with the server path (auto-detected from the installer's own directory)
+- Writes a `config.json` to `%LOCALAPPDATA%\TurboSuite\{ver}\` with that channel's server path (auto-detected from the installer's own directory, which holds one year-shaped subfolder per channel — a future `\2027\` needs no installer change)
 - Writes the initial `version.txt` for auto-update tracking
-- Can also **uninstall** TurboSuite by clicking the Uninstall button
+- Can also **uninstall** TurboSuite (every version) by clicking the Uninstall button
 
 ## Usage
 

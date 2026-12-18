@@ -15,6 +15,7 @@ Panel schedule slot management for the selected panel.
 - **Panel selector** with alphabetical ordering
 - **Move Up / Move Down** to reposition circuit slots
 - **Sort by Room** reorders the panel's circuits into the shared room order — real circuits compact to the top (stable within a room), Spare/Space placeholders clear to Empty, empties sink below — behind a preview/confirm and applied in one undo step. Pure sorter in `Core/Number/Services/RoomOrderPanelSorter.cs` (oracle-tested); the combined clear→regen→swap transaction is `PanelScheduleService.ApplyRoomSort`. **Single-column switchboard panels only** (slot order is read as top-to-bottom).
+- No group/ungroup of slots: `PanelScheduleView.IsSlotGrouped` is read-only and the API has no `GroupCircuits`/`UngroupCircuits`.
 - **Assign Spare / Assign Space / Remove** for empty slots
 - **Open Schedule** to navigate Revit to the panel schedule view
 - **Apply** to write panel naming settings (format, prefix, separator)
@@ -25,7 +26,7 @@ Panel schedule slot management for the selected panel.
 Lists all Lighting Devices whose `TurboSuite Role` type parameter is `Keypad` (see `Core/Shared/Constants/Roles.cs`).
 
 - Editable **Switch ID** column
-- **Sort by Room** toggle (**on by default** on first open; the choice persists per-document) sorts the grid by the shared room order and locks column sorting; off restores Value-then-Mark sorting with columns unlocked
+- **Sort by Room** toggle (**on by default** on first open; the choice persists per-document in the Number-local `CircuitNamingStorageService`, alongside the power-supply prefix/suffix) sorts the grid by the shared room order and locks column sorting; off restores Value-then-Mark sorting with columns unlocked
 - **Auto-number** assigns sequential Switch IDs in sort order
 - **Select in Project** selects and reveals the highlighted keypad in the active view
 
@@ -64,7 +65,7 @@ Lists all Lighting Devices with a `Sub-Driver Power` type parameter.
 
 ### Family Name Conventions
 
-- **Keypads**: Family name must contain "Keypad" (case-insensitive) — e.g., `AL_Lighting Device_Keypad`
+- **Keypads**: `TurboSuite Role` type parameter = `Keypad` (the family name doesn't matter)
 - **Power Supplies**: Identified by presence of `Sub-Driver Power` type parameter
 
 ### Other Requirements

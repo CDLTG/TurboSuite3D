@@ -42,7 +42,9 @@ An in-app clipboard (not the OS clipboard) copies a whole type or a single secti
 
 ## Export to Excel
 
-The **Export to Excel** footer button writes the model's current fixture schedule to an `.xlsx`, for preservation or for use in other programs. It is **one-way and read-only**: nothing in the file is ever read back into the model, and the export makes no model write (no transaction, no ExtensibleStorage, nothing leased).
+The **Export to Excel** footer button writes the model's current fixture schedule to an `.xlsx`, for preservation or for use in other programs. It is **one-way and read-only**: nothing in the file is ever read back into the model, and the export makes no model write (no transaction, no ExtensibleStorage, nothing leased). Pure Core `ScheduleWorkbookExport` (ClosedXML) builds the workbook; the shim `ScheduleExportService` does the Save-As and the collect.
+
+It replaced the former bidirectional **Sync workbook**. That feature's workbook-path schema (`a1b2c3d4-e5f6-4711-8a2b-9c0d1e2f3a4b`) is no longer read or written, so projects that used it still carry a dead `DataStorage`. It is harmless and safe to leave in place.
 
 Each press prompts a Save-As (default `<project>_Schedule_<yyyy-MM-dd>.xlsx`, beside the `.rvt` the first time, then the last export folder for the rest of the Revit session) and builds a **fresh** workbook from a re-collect of the model, replacing any file at that path. The button is disabled while the form has unsaved edits (Save or Discard first), since those wouldn't be in the file.
 
