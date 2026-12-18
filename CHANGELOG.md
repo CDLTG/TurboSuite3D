@@ -7,6 +7,21 @@ Version numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ## [Unreleased]
 
+## [1.7.3] — 2026-12-18
+
+### Added
+- TurboTag: shade motors (Electrical Fixtures with Role ShadeMotor) are tagged with their Circuit Number.
+
+### Changed
+- Revit 2025: the channel now builds on .NET 10, the runtime Revit 2025.5 moved to. **Requires Revit 2025.5 or later** — this build will not load in an earlier Revit 2025 update.
+- TurboSchedule: Sync workbook is replaced by a read-only **Export to Excel** — each export writes a fresh, dated `.xlsx` of the model's current schedule (clean numbers as real numbers, mixed values as "(varies)"); nothing is read back into the model.
+- TurboBubble: shade motors can no longer be picked (a shade takes no switchleg).
+- Installer: runs on .NET Framework 4.8, so it launches on a new Windows 10/11 machine with no other .NET runtime installed.
+
+### Fixed
+- TurboBubble: with dynamic driver tags off, a linear feed no longer fails with "The line is not in the plane of view" (seen in a Revit 2024 RCP).
+- TurboDMX: the fixture read uses the same Dimming Protocol membership test as placement, circuiting and zone colors.
+
 ## [1.7.2] — 2026-12-09
 
 ### Added
@@ -458,6 +473,7 @@ See [README.md](README.md#installation).
 ### Security
 See [SECURITY.md](SECURITY.md).
 
+[1.7.3]: https://github.com/CDLTG/TurboSuite3D/releases/tag/v1.7.3
 [1.7.2]: https://github.com/CDLTG/TurboSuite3D/releases/tag/v1.7.2
 [1.7.1]: https://github.com/CDLTG/TurboSuite3D/releases/tag/v1.7.1
 [1.7.0]: https://github.com/CDLTG/TurboSuite3D/releases/tag/v1.7.0
