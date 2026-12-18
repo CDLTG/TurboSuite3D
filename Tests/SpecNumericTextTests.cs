@@ -4,9 +4,8 @@ using Xunit;
 namespace TurboSuite.Tests.Schedule
 {
     /// <summary>
-    /// Pins the workbook⇄model numeric reconciliation. The load-bearing property is that an untouched
-    /// numeric cell keys equal to the model display it was seeded from (no spurious re-write), while
-    /// length/compound units fall back to verbatim string comparison.
+    /// Pins how a numeric field's unit-ful model display becomes an exported cell: clean scalars export as
+    /// real numbers, while length/compound units fall back to verbatim text.
     /// </summary>
     public class SpecNumericTextTests
     {
@@ -46,51 +45,29 @@ namespace TurboSuite.Tests.Schedule
             Assert.Equal("", bare);
         }
 
-        // ── CompareKey: the anti-spurious-write property ──
+        // ── TryNumber: what the export writes as a real number ──
 
         [Theory]
-        [InlineData("32", "32 W")]      // bare cell vs unit-ful model
-        [InlineData("32", "32.00 W")]   // display precision difference
-        [InlineData("32.0", "32 W")]
-        [InlineData("1000", "1,000 lm")] // thousands separator noise
-        [InlineData("277", "277 V")]
-        [InlineData("95", "95 lm/W")]   // bare ratio cell vs unit-ful model (Efficacy round-trip)
-        [InlineData("12", "12 W/ft")]   // bare ratio cell vs unit-ful model (Power/Length)
-        public void CompareKey_UnchangedScalar_KeysEqual(string cell, string modelDisplay)
+        [InlineData("32 W", 32.0)]
+        [InlineData("32.00 W", 32.0)]   // display precision is noise
+        [InlineData("1,000 lm", 1000.0)] // thousands separator is noise
+        [InlineData("12 W/ft", 12.0)]   // ratio unit
+        [InlineData("0 lm/W", 0.0)]
+        [InlineData("-5 W", -5.0)]
+        public void TryNumber_Scalar_ParsesMagnitude(string display, double expected)
         {
-            Assert.Equal(SpecNumericText.CompareKey(modelDisplay), SpecNumericText.CompareKey(cell));
+            Assert.True(SpecNumericText.TryNumber(display, out var value));
+            Assert.Equal(expected, value);
         }
 
         [Theory]
-        [InlineData("40", "32 W")]
-        [InlineData("32.5", "32 W")]
-        public void CompareKey_ChangedScalar_KeysDiffer(string cell, string modelDisplay)
+        [InlineData("3\"")]             // length → verbatim text
+        [InlineData("0' - 3\"")]
+        [InlineData("")]                // blank → empty cell, not 0
+        [InlineData("   ")]
+        public void TryNumber_LengthOrBlank_Fails(string display)
         {
-            Assert.NotEqual(SpecNumericText.CompareKey(modelDisplay), SpecNumericText.CompareKey(cell));
-        }
-
-        [Fact]
-        public void CompareKey_UnchangedLength_VerbatimKeysEqual()
-        {
-            Assert.Equal(SpecNumericText.CompareKey("3\""), SpecNumericText.CompareKey("3\""));
-        }
-
-        [Fact]
-        public void CompareKey_ChangedLength_KeysDiffer()
-        {
-            Assert.NotEqual(SpecNumericText.CompareKey("3\""), SpecNumericText.CompareKey("4\""));
-        }
-
-        // ── SeedCell: what a freshly-appended cell holds ──
-
-        [Theory]
-        [InlineData("32 W", "32")]
-        [InlineData("0 lm/W", "0")]     // ratio unit seeds bare (Efficacy — no lm/W to type)
-        [InlineData("3\"", "3\"")]      // length seeds verbatim
-        [InlineData("", "")]
-        public void SeedCell_BaresScalar_KeepsVerbatimLength(string display, string expected)
-        {
-            Assert.Equal(expected, SpecNumericText.SeedCell(display));
+            Assert.False(SpecNumericText.TryNumber(display, out _));
         }
     }
 }

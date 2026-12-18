@@ -21,24 +21,20 @@ public class ScheduleMainViewModel : ViewModelBase
 {
     private readonly IRevitWorkQueue _workQueue;
     private readonly IScheduleWriter _writer;
-    private readonly IScheduleWorkbookGateway _gateway;
+    private readonly IScheduleExporter _exporter;
     private SpecClipboard _clipboard;
     private FixtureTypeSpec _currentPage;
     private bool _isBusy;
     private string _statusMessage = "";
 
-    /// <summary>Raised when a Sync produced a non-empty report; the View shows it in a dialog
-    /// (title, body). Core stays dialog-free.</summary>
-    public event Action<string, string> ReportRequested;
-
     public ScheduleMainViewModel(IReadOnlyList<FixtureTypeSpec> pages,
         IRevitWorkQueue workQueue, IScheduleWriter writer,
-        IScheduleWorkbookGateway gateway = null,
+        IScheduleExporter exporter = null,
         string initialTypeMark = null, PageKind? initialKind = null)
     {
         _workQueue = workQueue;
         _writer = writer;
-        _gateway = gateway;
+        _exporter = exporter;
 
         Pages = new ObservableCollection<FixtureTypeSpec>(pages);
         foreach (var p in Pages)
@@ -55,9 +51,9 @@ public class ScheduleMainViewModel : ViewModelBase
         SaveCommand = new RelayCommand(Save, () => !IsBusy && HasUnsavedChanges);
         DiscardCommand = new RelayCommand(DiscardAll, () => !IsBusy && HasUnsavedChanges);
 
-        // One bidirectional reconcile. Dirty-guarded: it both pulls workbook edits into the model and
-        // refreshes the workbook from the model, so unsaved in-form edits must be resolved first.
-        SyncWorkbookCommand = new RelayCommand(SyncWorkbook, () => _gateway != null && !IsBusy && !HasUnsavedChanges);
+        // Read-only export of the model. Dirty-guarded: the file reflects the model, so unsaved in-form
+        // edits would silently be missing from it — Save or Discard first.
+        ExportCommand = new RelayCommand(Export, () => _exporter != null && !IsBusy && !HasUnsavedChanges);
 
         CopyTypeCommand = new RelayCommand(CopyType, () => _currentPage != null);
         CopySectionCommand = new RelayCommand<SpecSection>(CopySection, _ => _currentPage != null);
@@ -114,7 +110,7 @@ public class ScheduleMainViewModel : ViewModelBase
     public RelayCommand NextCommand { get; }
     public RelayCommand SaveCommand { get; }
     public RelayCommand DiscardCommand { get; }
-    public RelayCommand SyncWorkbookCommand { get; }
+    public RelayCommand ExportCommand { get; }
     public RelayCommand CopyTypeCommand { get; }
     public RelayCommand<SpecSection> CopySectionCommand { get; }
     public RelayCommand PasteCommand { get; }
@@ -128,7 +124,7 @@ public class ScheduleMainViewModel : ViewModelBase
         OnPropertyChanged(nameof(DirtyCount));
         OnPropertyChanged(nameof(SaveLabel));
         OnPropertyChanged(nameof(UnsavedBadge));
-        CommandManager.InvalidateRequerySuggested(); // Update/Sync are dirty-gated
+        CommandManager.InvalidateRequerySuggested(); // Export is dirty-gated
     }
 
     private void Prev()
@@ -306,48 +302,16 @@ public class ScheduleMainViewModel : ViewModelBase
             });
     }
 
-    // ── Workbook reconcile (model ⇄ .xlsx, one button) ──
+    // ── Export (model → .xlsx, read-only) ──
 
-    private void SyncWorkbook()
+    private void Export()
     {
-        if (_gateway == null || IsBusy || HasUnsavedChanges) return;
+        if (_exporter == null || IsBusy || HasUnsavedChanges) return;
         IsBusy = true;
-        StatusMessage = "Syncing workbook…";
-        _gateway.ReconcileWorkbook(
-            result =>
-            {
-                IsBusy = false;
-                if (result == null) { StatusMessage = "Sync failed."; return; }
-                if (result.Refreshed != null) RebuildPages(result.Refreshed);
-                StatusMessage = result.StatusLine();
-                if (result.HasReport)
-                    ReportRequested?.Invoke("TurboSchedule — Sync report", result.DetailBody());
-            },
+        StatusMessage = "Exporting…";
+        _exporter.Export(
+            status => { IsBusy = false; StatusMessage = status; },
             error => { IsBusy = false; StatusMessage = error; },
-            () => { IsBusy = false; StatusMessage = "Sync cancelled."; });
-    }
-
-    /// <summary>Swap in the freshly re-collected pages after a Sync, preserving the current selection by
-    /// (Type Mark, Kind). Old dirty-subscriptions are detached and new ones attached.</summary>
-    private void RebuildPages(IReadOnlyList<FixtureTypeSpec> refreshed)
-    {
-        var prevMark = _currentPage?.TypeMark;
-        var prevKind = _currentPage?.Kind;
-
-        foreach (var p in Pages) p.DirtyChanged -= PageDirtyChanged;
-        Pages.Clear();
-        foreach (var p in refreshed)
-        {
-            Pages.Add(p);
-            p.DirtyChanged += PageDirtyChanged;
-        }
-
-        CurrentPage =
-            Pages.FirstOrDefault(p => p.TypeMark == prevMark && p.Kind == prevKind)
-            ?? Pages.FirstOrDefault();
-
-        OnPropertyChanged(nameof(CurrentIndex));
-        OnPropertyChanged(nameof(PagePositionText));
-        OnDirtyChanged();
+            () => { IsBusy = false; StatusMessage = ""; });
     }
 }

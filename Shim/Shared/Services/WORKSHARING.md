@@ -150,7 +150,7 @@ When the rule is unsure, **borrow more, not less**. Over-borrowing only blocks a
 
 | Module | Scope | Working set |
 |---|---|---|
-| **TurboSchedule** | session | lock + every lighting fixture/device `FamilySymbol` (placed or not) + workbook-path store |
+| **TurboSchedule** | session | lock + every lighting fixture/device `FamilySymbol` (placed or not) |
 | **TurboNumber** | session | lock + room order, room location, keypad-sort and prefix/suffix stores |
 | | operation | panels (panel settings); devices (Switch IDs); slot ops: the schedule view + its panel + the circuit in every touched cell, or the whole panel for Sort by Room (`PanelScheduleService.LeaseSlots`, conservative until slot ops are probed). Helpers in `Shim/Number/Services/NumberWorksharing.cs` |
 | **TurboZones** | session | lock + panel-settings + one-line-view stores |

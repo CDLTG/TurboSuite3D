@@ -527,9 +527,9 @@
         <!-- ── Action bar ── -->
         <DockPanel Grid.Row="5" Margin="10,8,10,10" LastChildFill="True">
             <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
-                <Button Content="Sync workbook" Width="132" Height="28"
-                        Style="{StaticResource RevitButtonStyle}" Command="{Binding SyncWorkbookCommand}"
-                        ToolTip="Reconcile with the project Excel workbook: pull the designers' edits into the model, then refresh the workbook from the model (add new Type Marks, flag/purge removed ones). First run creates the workbook. Disabled while there are unsaved edits."/>
+                <Button Content="Export to Excel" Width="132" Height="28"
+                        Style="{StaticResource RevitButtonStyle}" Command="{Binding ExportCommand}"
+                        ToolTip="Export the current fixture and driver schedule to an Excel workbook (read-only snapshot — nothing is read back into the model). Disabled while there are unsaved edits: Save or Discard first."/>
             </StackPanel>
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
                 <Button Content="Discard" Width="90" Height="28" Margin="0,0,8,0"

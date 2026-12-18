@@ -77,8 +77,8 @@ namespace TurboSuite.Schedule
 
                 var workQueue = new RevitWorkQueue("TurboSchedule Error", "TurboSchedule Work Queue");
                 var writer = new ScheduleWriterService(doc);
-                var gateway = new ScheduleWorkbookGateway(doc, workQueue, writer);
-                var viewModel = new ScheduleMainViewModel(pages, workQueue, writer, gateway,
+                var exporter = new ScheduleExportService(doc, workQueue);
+                var viewModel = new ScheduleMainViewModel(pages, workQueue, writer, exporter,
                     _lastTypeMark, _lastKind);
 
                 var window = new TurboScheduleWindow { DataContext = viewModel };
@@ -108,8 +108,8 @@ namespace TurboSuite.Schedule
         }
 
         // Everything the window can write: every lighting fixture/driver type (placed or not — the writer
-        // re-resolves by Type Mark at save time, so a type placed mid-session is already covered) plus the
-        // workbook-path store if it exists.
+        // re-resolves by Type Mark at save time, so a type placed mid-session is already covered). The Excel
+        // export is read-only and needs nothing.
         private static List<ElementId> LeaseWorkingSet(Document doc)
         {
             var ids = new List<ElementId>();
@@ -118,8 +118,6 @@ namespace TurboSuite.Schedule
                 using var collector = new FilteredElementCollector(doc);
                 ids.AddRange(collector.OfCategory(cat).OfClass(typeof(FamilySymbol)).ToElementIds());
             }
-            var pathStore = WorkbookPathStorageService.FindStorageId(doc);
-            if (pathStore != null) ids.Add(pathStore);
             return ids;
         }
     }

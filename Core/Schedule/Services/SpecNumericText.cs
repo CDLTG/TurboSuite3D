@@ -5,23 +5,16 @@ using System.Text.RegularExpressions;
 namespace TurboSuite.Schedule.Services;
 
 /// <summary>
-/// The single source of truth for reconciling the workbook's numeric representation with the model's.
-/// The collector's <c>ReadDisplay</c> (→ <c>SpecField.OriginalValue</c>) yields <b>unit-ful</b> display
-/// strings (<c>AsValueString</c>, e.g. <c>"32 W"</c>, <c>"32.00 W"</c>, <c>"277 V"</c>), while the
-/// workbook stores a <b>bare</b> value where it cleanly can (<c>"32"</c>). Both the export seed and both
-/// sides of the Sync diff route through here so an untouched numeric cell never spuriously re-writes.
+/// Turns a numeric field's model display into an exportable number. The collector's <c>ReadDisplay</c>
+/// (→ <c>SpecField.OriginalValue</c>) yields <b>unit-ful</b> display strings (<c>AsValueString</c>, e.g.
+/// <c>"32 W"</c>, <c>"32.00 W"</c>, <c>"277 V"</c>); the workbook export stores the bare magnitude as a real
+/// number where it cleanly can, with the unit in the header row.
 ///
 /// <para><b>Bare vs. verbatim.</b> <see cref="TryBare"/> succeeds for a clean <i>scalar</i> display —
 /// one leading number followed by a simple unit token (letters / <c>%</c> / <c>°</c> / <c>/</c>), so a
-/// pure ratio unit (<c>12 W/ft</c>, <c>110 lm/W</c>) counts as a scalar and gets number-tolerant
-/// comparison via <see cref="CompareKey"/> — the user can type the bare number, no unit. It deliberately
-/// fails only for lengths/fractions — <c>3"</c>, <c>0' - 3"</c>, <c>1 1/2"</c> — where the leading number
-/// isn't the whole magnitude; those fall back to verbatim (compared as strings), removing that round-trip
-/// risk class.</para>
-///
-/// <para>Only <c>ValueKind == Numeric</c> fields go through this helper; Text/Boolean have their own paths.
-/// Write-back always uses <c>SetValueString</c>, which tolerates bare <i>or</i> unit-ful input — so this
-/// helper governs comparison and seed aesthetics only, never the write itself.</para>
+/// pure ratio unit (<c>12 W/ft</c>, <c>110 lm/W</c>) counts as a scalar. It deliberately fails for
+/// lengths/fractions — <c>3"</c>, <c>0' - 3"</c>, <c>1 1/2"</c> — where the leading number isn't the whole
+/// magnitude; those are exported verbatim as text.</para>
 /// </summary>
 public static class SpecNumericText
 {
@@ -31,8 +24,8 @@ public static class SpecNumericText
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     // A "simple" unit token: letters, percent, degree, or slash. Empty is allowed (bare integer, no unit).
-    // A pure ratio unit (W/ft, lm/W) qualifies — one leading number, then a unit token. What still fails is
-    // the real risk class: a foot/inch mark, a second digit, a space, or a hyphen (0' - 3", 1 1/2", 3").
+    // A pure ratio unit (W/ft, lm/W) qualifies — one leading number, then a unit token. What fails is a
+    // foot/inch mark, a second digit, a space, or a hyphen (0' - 3", 1 1/2", 3").
     private static readonly Regex SimpleUnit = new(
         @"^[A-Za-z%°/]*$",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
@@ -60,31 +53,16 @@ public static class SpecNumericText
     }
 
     /// <summary>
-    /// The canonical form used on <b>both</b> sides of the Sync diff. For a clean scalar whose numeric token
-    /// parses as a double, the double formatted invariant with trailing zeros trimmed (so <c>"32"</c>,
-    /// <c>"32.0"</c>, <c>"32.00 W"</c>, <c>"1,000"</c> all key equal to their magnitude). Otherwise the
-    /// trimmed display verbatim (length/compound fields compare as exact strings).
+    /// The display's magnitude as a number, when it is a clean scalar (<c>"32.00 W"</c> → 32,
+    /// <c>"1,000 lm"</c> → 1000). False for blank and for lengths/compounds, which export verbatim.
     /// </summary>
-    public static string CompareKey(string display)
+    public static bool TryNumber(string display, out double value)
     {
-        if (TryBare(display, out var bare) && TryParseMagnitude(bare, out var d))
-            return d.ToString("0.############", CultureInfo.InvariantCulture);
+        value = 0;
+        if (!TryBare(display, out var bare) || bare.Length == 0) return false;
 
-        return (display ?? "").Trim();
-    }
-
-    /// <summary>
-    /// The value to seed into a freshly-appended numeric cell: the bare token when the model display is a
-    /// clean scalar, else the verbatim display. (Write-back tolerates either form regardless.)
-    /// </summary>
-    public static string SeedCell(string display) =>
-        TryBare(display, out var bare) ? bare : (display ?? "").Trim();
-
-    private static bool TryParseMagnitude(string token, out double value)
-    {
-        // Thousands separators are display-only noise for comparison; strip before parsing invariant.
-        var cleaned = (token ?? "").Replace(",", "");
-        return double.TryParse(cleaned, NumberStyles.Float | NumberStyles.AllowLeadingSign,
+        // Thousands separators are display-only noise; strip before parsing invariant.
+        return double.TryParse(bare.Replace(",", ""), NumberStyles.Float | NumberStyles.AllowLeadingSign,
             CultureInfo.InvariantCulture, out value);
     }
 }

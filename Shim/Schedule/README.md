@@ -10,7 +10,7 @@ Instead of scrolling a wide schedule grid, it shows **one Type Mark per page** w
 
 Pick a Type Mark from the **Type** dropdown or step with ◀ ▶; edit in place. The header lists the **types** behind the current Type Mark beside the page position, grouped by family (`Linear: 4ft, 8ft (not placed) · Cove: Std`), with the full one-per-line list on hover — read-only reference, never written back. These are exactly the types a Save writes to. A blue dot marks a field (and its page) with unsaved edits. **Save** flushes every dirty page in one transaction; **Discard** drops all unsaved edits. Close (footer / ✕ / Esc) prompts if edits are pending. Reopening within the same Revit session returns to the last type; a since-removed type falls back to the first page.
 
-**Type Mark identity.** Marks that differ only by case or surrounding whitespace (`A1` / `a1` / `A1 `) are **one page** (`TypeMarkText.Comparer` in `SymbolsByTypeMark`, so a Save writes every one of them); the page shows the group's most common spelling. A page whose types carry more than one spelling gets an **amber dot** in the Type picker and an amber **`(!) N spellings`** note beside the page position; hovering either lists only the spellings, quoted one per line (`'A1'`, `'a1 '`). Nothing is written — fix the spelling in Revit Type Properties. Workbook sync matches rows to pages by the same identity.
+**Type Mark identity.** Marks that differ only by case or surrounding whitespace (`A1` / `a1` / `A1 `) are **one page** (`TypeMarkText.Comparer` in `SymbolsByTypeMark`, so a Save writes every one of them); the page shows the group's most common spelling. A page whose types carry more than one spelling gets an **amber dot** in the Type picker and an amber **`(!) N spellings`** note beside the page position; hovering either lists only the spellings, quoted one per line (`'A1'`, `'a1 '`). Nothing is written — fix the spelling in Revit Type Properties.
 
 ## Field states
 
@@ -29,7 +29,7 @@ Yes/No parameters render as checkboxes; unit-bearing numbers display and parse t
 
 **Dimming Protocol** is a **pick-only drop-down** (`FieldDef.Choices` = `DimmingModuleResolver.AcceptedProtocols`; `SpecField.DisplayChoice`). A stored **off-list** value appears as an extra **amber** entry, with a hover note, until you pick a real one (Discard brings it back). A stored **recognized variant** (`dmx`, `0-10 V`) shows its standard entry selected with a `Stored as 'dmx'` hover note and is **not** marked unsaved — the model keeps the variant until someone edits the field (TurboSuite reads it correctly either way, so there's no fix-up button). The setter ignores a pick that canonicalizes to the current value and ignores null, so the ComboBox's own write-back on load can never rewrite a variant or dirty the page.
 
-**Manufacturer** is an **editable autocomplete** box (`FieldDef.SuggestFromModel`): free entry, completing from every distinct Manufacturer already on a loaded Lighting Fixture or Lighting Device type (`ScheduleTypeCollector.SuggestionPool`, case-insensitively distinct) — so designers reuse an existing spelling rather than inventing a near-duplicate. Each field's list carries its **own** stored spelling in place of any case-variant (`SpecField.SetSuggestionPool`), so the editable ComboBox's load-time text match can't re-case the value and mark it unsaved. The list is gathered when the window opens (and on a workbook sync refresh).
+**Manufacturer** is an **editable autocomplete** box (`FieldDef.SuggestFromModel`): free entry, completing from every distinct Manufacturer already on a loaded Lighting Fixture or Lighting Device type (`ScheduleTypeCollector.SuggestionPool`, case-insensitively distinct) — so designers reuse an existing spelling rather than inventing a near-duplicate. Each field's list carries its **own** stored spelling in place of any case-variant (`SpecField.SetSuggestionPool`), so the editable ComboBox's load-time text match can't re-case the value and mark it unsaved. The list is gathered when the window opens.
 
 ## Copy / Paste
 
@@ -40,50 +40,31 @@ An in-app clipboard (not the OS clipboard) copies a whole type or a single secti
 
 ⟨varies⟩ and locked fields are excluded at copy time, so a paste never overwrites a target with a non-value.
 
-## Excel round-trip (Sync workbook)
+## Export to Excel
 
-For designers who don't run Revit, TurboSchedule keeps a **per-project `.xlsx` workbook** that they edit and a Revit user reconciles. It's driven by the single **Sync workbook** footer button — the workbook is the **source of truth for spec fields**, so one press does both directions:
+The **Export to Excel** footer button writes the model's current fixture schedule to an `.xlsx`, for preservation or for use in other programs. It is **one-way and read-only**: nothing in the file is ever read back into the model, and the export makes no model write (no transaction, no ExtensibleStorage, nothing leased).
 
-1. **Pull** the designers' edited cells into the model (workbook → model), in one transaction.
-2. **Refresh** the workbook from the now-current model (model → workbook): append rows for newly-placed Type Marks, flag/purge removed ones.
-
-The **first** press (no workbook yet) prompts a Save-As beside the `.rvt`, creates the workbook, and seeds both sheets — nothing to pull. The chosen path is remembered per project (its own ExtensibleStorage schema), so later presses reuse it silently. The button is disabled while the form has unsaved in-form edits (Save or Discard first) — otherwise the pull/refresh would fight your unsaved changes.
-
-**Consequence to communicate:** once the workbook exists, spec fields edited *directly* in the form are overwritten by the workbook on the next Sync — last-writer-wins, no preview.
+Each press prompts a Save-As (default `<project>_Schedule_<yyyy-MM-dd>.xlsx`, beside the `.rvt` the first time, then the last export folder for the rest of the Revit session) and builds a **fresh** workbook from a re-collect of the model, replacing any file at that path. The button is disabled while the form has unsaved edits (Save or Discard first), since those wouldn't be in the file.
 
 ### Workbook layout
 
-- Two sheets, **one row per Type Mark**: `Fixtures` and `Drivers` (sheet = Kind). A hidden `_meta` sheet records project path / Revit version / timestamp (drives the wrong-project warning).
-- Three-row header: colored **section band** / **field label** / **units**. Type Mark column and the header rows are frozen; the sheet is protected with only the editable cells unlocked.
-- Catalog #, Catalog Qty, and Notes are **collapsible column groups** (`[+]/[−]`). `Remote Power Supply` shows as **`RPS`** (a display alias normalized back on read). Dropdowns on Yes/No and on every choice field — Dimming Protocol (built from `DimmingModuleResolver.AcceptedProtocols`, so it offers only values TurboZones accepts). A choice column also carries a **conditional amber tint** on any non-blank cell not on the list (pasted values, or variants synced from the model). Excel's `=` is case- but not whitespace-insensitive, so `0-10 V` tints too — deliberate: the workbook steers toward the standard spelling, though TurboSuite reads the variant. Dropdowns and the tint are applied when a sheet is created — an existing workbook keeps what it was built with.
-- Numbers are stored **bare** where the unit is a clean scalar — including pure ratio units like Power/Length (`W/ft`) and Efficacy (`lm/W`), so the user types just the number (unit lives in the header row). Only lengths/fractions (Ceiling Thickness — `0' - 3"`, `1 1/2"`) stay verbatim, where the leading number isn't the whole magnitude.
+- Two sheets, **one row per Type Mark** in the form's page order: `Fixtures` and `Drivers` (sheet = Kind).
+- Three-row header: colored **section band** / **field label** / **units**. Type Mark column and the header rows are frozen. The sheet is unprotected, so sort, filter and copy freely.
+- Catalog #, Catalog Qty, and Notes are **collapsible column groups** (`[+]/[−]`). `Remote Power Supply` shows as **`RPS`**.
+- Numbers are written as **real numbers** where the model display is a clean scalar, including ratio units like `W/ft` and `lm/W` (the unit is in the header row). Lengths/fractions (Ceiling Thickness: `0' - 3"`, `1 1/2"`) stay verbatim text. Yes/No reads `Yes`/`No`.
 
-### Cell states (color-only)
-
-| Fill | Meaning |
+| Cell | Meaning |
 |------|---------|
-| dark grey | parameter **missing** (n/a) — locked |
-| light grey | parameter **locked** (read-only), and the Type Mark key column |
-| amber | **varies** across instances — edit to unify, blank to keep |
-| red | Type Mark **no longer placed** in the model |
-
-A **blank cell = skip** (no change). To deliberately empty a String field, type the `<clear>` sentinel.
-
-### Removed types — one-cycle grace
-
-A Type Mark deleted in Revit turns **red** on the next Sync (a warning). If it's *still* gone on the following Sync its row is **deleted**; if it returned, the red clears. This bounds accumulation — at the cost of losing that row's authored spec if a deletion isn't caught within the cycle.
-
-### The Sync report
-
-A dialog appears only when there's something worth seeing — a **blocking** duplicate Type Mark (aborts the whole sync), junk in a Yes/No cell, a bad Catalog #/Qty token (written anyway, warned), a value the writer couldn't apply, or a locked cell someone overrode. A clean sync just updates the status line (e.g. `Updated 4 types, 9 fields; workbook +2 new`). Unchanged/empty locked cells, unmatched rows, and unknown columns are handled silently.
+| `(varies)` on amber | the types under this Type Mark disagree |
+| blank on grey | parameter **missing** on a type under this Type Mark (n/a) |
 
 ## Worksharing
 
-On a workshared model the window takes a **session lease** before it opens: it borrows a TurboSchedule lock store plus **every** lighting fixture/driver type (placed or not) and the workbook-path store. If any of it is held by a teammate — or the local copy is behind central — the window doesn't open, and one message says who to ask ("…being edited by *sam.k* — ask them to sync") or to **Reload Latest**. Nothing is written in that case.
+On a workshared model the window takes a **session lease** before it opens: it borrows a TurboSchedule lock store plus **every** lighting fixture/driver type (placed or not). If any of it is held by a teammate — or the local copy is behind central — the window doesn't open, and one message says who to ask ("…being edited by *sam.k* — ask them to sync") or to **Reload Latest**. Nothing is written in that case.
 
 - The borrows are **held until you sync**, even after you close the window — teammates editing lighting Type Properties in native Revit see Revit's own "borrowed by" message until then. Sync when you finish a TurboSchedule session.
 - A successful **Sync with Central** or **Reload Latest** closes the window (the lease is gone / the snapshot is stale); reopen to continue. If the form has unsaved edits, the sync (or a project close) first asks whether to cancel it.
-- If a save's transaction still comes back rolled back (Revit borrowed something the lease didn't name), the status line says *"Revit rolled back the change — nothing was saved"* and every field stays dirty. A Sync-workbook pull that rolls back is reported as blocked and the workbook is not refreshed.
+- If a save's transaction still comes back rolled back (Revit borrowed something the lease didn't name), the status line says *"Revit rolled back the change — nothing was saved"* and every field stays dirty.
 - On a non-workshared model none of this applies — no lock store is created.
 
 ## Dependencies
