@@ -54,8 +54,12 @@
     <ProjectReference Include="..\Updater\TurboSuiteUpdater.csproj">
       <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
     </ProjectReference>
+    <!-- Build-order only. The installer is net48 (runs on any Windows without a .NET install), so skip
+         framework matching — otherwise NuGet warns NU1702 about a net48 reference from this net10 shim. -->
     <ProjectReference Include="..\Installer\TurboSuiteInstaller.csproj">
       <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      <SkipGetTargetFrameworkProperties>true</SkipGetTargetFrameworkProperties>
+      <GlobalPropertiesToRemove>TargetFramework</GlobalPropertiesToRemove>
     </ProjectReference>
   </ItemGroup>
   <!-- Dev inner-loop deploy. Skipped during publish (-p:SkipRevitDeploy=true) so a

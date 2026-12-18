@@ -4,7 +4,7 @@ using System.ComponentModel;
 using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
-using System.Text.Json;
+using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Windows;
@@ -177,10 +177,10 @@ public class InstallerViewModel : INotifyPropertyChanged
             await CopyFileAsync(updaterFile, Path.Combine(localAppDataFolder, Path.GetFileName(updaterFile)));
 
         // config.json — ServerPath points at this channel's share subfolder so UpdateService
-        // scans the right per-version folder for updates.
-        var config = new { ServerPath = src };
-        var json = JsonSerializer.Serialize(config, new JsonSerializerOptions { WriteIndented = true });
-        await File.WriteAllTextAsync(Path.Combine(localAppDataFolder, "config.json"), json);
+        // scans the right per-version folder for updates. Written by hand (one string field) so the
+        // installer needs no JSON package; UpdateConstants reads it with System.Text.Json.
+        var json = "{\n  \"ServerPath\": " + JsonString(src) + "\n}";
+        File.WriteAllText(Path.Combine(localAppDataFolder, "config.json"), json);
 
         // version.txt
         await CopyFileAsync(
@@ -287,14 +287,45 @@ public class InstallerViewModel : INotifyPropertyChanged
 
     private static async Task CopyFileAsync(string source, string destination)
     {
-        await using var sourceStream = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read, 4096, true);
-        await using var destStream = new FileStream(destination, FileMode.Create, FileAccess.Write, FileShare.None, 4096, true);
+        using var sourceStream = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read, 4096, true);
+        using var destStream = new FileStream(destination, FileMode.Create, FileAccess.Write, FileShare.None, 4096, true);
         await sourceStream.CopyToAsync(destStream);
     }
 
-    /// <summary>A per-Revit-version deployment channel on the share.</summary>
-    private sealed record Channel(string Year, string VersionString, string SourceDir)
+    /// <summary>A JSON string literal for <paramref name="value"/> (quotes, backslashes — every UNC path
+    /// has them — and control characters escaped).</summary>
+    internal static string JsonString(string value)
     {
+        var sb = new StringBuilder("\"");
+        foreach (var ch in value)
+        {
+            switch (ch)
+            {
+                case '"': sb.Append("\\\""); break;
+                case '\\': sb.Append("\\\\"); break;
+                default:
+                    if (ch < ' ') sb.Append("\\u").Append(((int)ch).ToString("x4"));
+                    else sb.Append(ch);
+                    break;
+            }
+        }
+        return sb.Append('"').ToString();
+    }
+
+    /// <summary>A per-Revit-version deployment channel on the share.</summary>
+    private sealed class Channel
+    {
+        public Channel(string year, string versionString, string sourceDir)
+        {
+            Year = year;
+            VersionString = versionString;
+            SourceDir = sourceDir;
+        }
+
+        public string Year { get; }
+        public string VersionString { get; }
+        public string SourceDir { get; }
+
         /// <summary>True if the matching Revit version is installed in the default location.</summary>
         public bool RevitInstalled => File.Exists(Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),

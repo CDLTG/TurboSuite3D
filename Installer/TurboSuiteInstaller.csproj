@@ -1,12 +1,16 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net8.0-windows</TargetFramework>
+    <!-- .NET Framework 4.8 ships with Windows 10/11, so the installer runs on a brand-new machine with
+         nothing else installed — independent of which .NET any Revit version bundles (Revit 2025.5+/2026
+         ship only .NET 10; .NET 8 is no longer guaranteed). Keep this project free of package and
+         project references so it stays a lone exe and survives dropping the net48 Revit 2024 shim. -->
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
     <UseWPF>true</UseWPF>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <PlatformTarget>x64</PlatformTarget>
     <AssemblyName>TurboSuiteInstaller</AssemblyName>
-    <SelfContained>false</SelfContained>
   </PropertyGroup>
 </Project>

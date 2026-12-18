@@ -199,9 +199,12 @@ if (-not (Test-Path $mainDll)) {
     exit 1
 }
 
-# Step 2: Publish the combined installer as single-file (version-agnostic; lives at share root)
+# Step 2: Publish the combined installer (net48 exe + .exe.config; version-agnostic; lives at share root).
+# Empty the publish dir first: `dotnet publish -o` never deletes, so files from an older build (the former
+# net8 TurboSuiteInstaller.dll / .deps.json / .runtimeconfig.json) would otherwise be copied to the share.
 Write-Host "[2/6] Publishing installer..." -ForegroundColor Yellow
 $installerPublishDir = Join-Path $projectRoot "Installer\publish"
+if (Test-Path $installerPublishDir) { Remove-Item $installerPublishDir -Recurse -Force }
 dotnet publish $installerCsproj -c Release -o $installerPublishDir
 if ($LASTEXITCODE -ne 0) {
     Write-Error "Installer publish failed."
@@ -268,7 +271,15 @@ if (Test-Path $retireFile) {
     Write-Host "  Copied retire.txt"
 }
 
-# Copy the combined installer to the share ROOT (shared across versions)
+# Copy the combined installer to the share ROOT (shared across versions). First drop the files only the
+# former net8 installer had, so the root holds just the current installer.
+foreach ($stale in @("TurboSuiteInstaller.dll", "TurboSuiteInstaller.deps.json", "TurboSuiteInstaller.runtimeconfig.json")) {
+    $stalePath = Join-Path $ServerPath $stale
+    if (Test-Path $stalePath) {
+        Remove-Item $stalePath -Force
+        Write-Host "  Removed stale (root) $stale"
+    }
+}
 if (Test-Path $installerPublishDir) {
     Get-ChildItem -Path $installerPublishDir -File | ForEach-Object {
         Copy-Item $_.FullName -Destination $ServerPath -Force

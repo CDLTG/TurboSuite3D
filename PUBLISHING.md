@@ -83,6 +83,7 @@ Users run **`TurboSuiteInstaller.exe`** from the share root. It:
 - Auto-discovers the version channels next to it (`\2024\`, `\2025\`, `\2026\`, …) by folder shape — **a future `\2027\` channel needs no installer change**.
 - Installs each channel whose matching Revit version is present (e.g. a machine with Revit 2024 **and** 2025 gets both add-ins) into `%APPDATA%\Autodesk\Revit\Addins\{ver}\` and `%LOCALAPPDATA%\TurboSuite\{ver}\`.
 - If no matching Revit is found, offers to install all available channels ahead of Revit.
+- Needs nothing installed first: it is built for .NET Framework 4.8, which ships with Windows 10/11 (Revit 2025.5+ and 2026 bundle only .NET 10, so a .NET 8 installer would not be guaranteed to launch). `publish.ps1` copies just `TurboSuiteInstaller.exe` + `.exe.config` (+ `.pdb`) to the share root and removes the former net8 installer's `.dll`/`.deps.json`/`.runtimeconfig.json`.
 
 All local state (config, version.txt, staging, updater) is isolated per version under `%LOCALAPPDATA%\TurboSuite\{ver}\`, so multiple Revit versions coexist without interfering.
 
