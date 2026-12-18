@@ -172,7 +172,7 @@ public class InstallerViewModel : INotifyPropertyChanged
             await CopyFileAsync(sourceFile, Path.Combine(turboSuiteAddinsFolder, fileName));
         }
 
-        // Updater (net48: just the exe; net8: exe + dll + runtimeconfig.json) → LocalAppData\{ver}\
+        // Updater (net48: just the exe; net10: exe + dll + runtimeconfig.json) → LocalAppData\{ver}\
         foreach (var updaterFile in Directory.GetFiles(src, "TurboSuiteUpdater.*"))
             await CopyFileAsync(updaterFile, Path.Combine(localAppDataFolder, Path.GetFileName(updaterFile)));
 

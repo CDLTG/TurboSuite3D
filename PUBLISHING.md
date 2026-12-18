@@ -1,6 +1,6 @@
 # Publishing TurboSuite
 
-TurboSuite ships a **separate DLL per Revit version** (net48 for Revit 2024, net8 for Revit 2025, net10 for Revit 2026). Each version is published independently into its own subfolder of the share, and a single **combined installer** at the share root installs whichever version(s) match the Revit installs on a user's machine.
+TurboSuite ships a **separate DLL per Revit version** (net48 for Revit 2024, net10 for Revit 2025 and Revit 2026 — Revit 2025.5 moved 2025 to .NET 10, so the 2025 channel needs every user on 2025.5+). Each version is published independently into its own subfolder of the share, and a single **combined installer** at the share root installs whichever version(s) match the Revit installs on a user's machine.
 
 ## Share Layout
 
@@ -16,7 +16,7 @@ TurboSuite ships a **separate DLL per Revit version** (net48 for Revit 2024, net
 │  ├─ retire.txt                  ← cumulative "delete these stale files on update" manifest
 │  ├─ version.txt
 │  └─ Archive\<prior-version>\…
-├─ 2025\                          ← Revit 2025 channel (net8)
+├─ 2025\                          ← Revit 2025 channel (net10, Revit 2025.5+)
 │  ├─ TurboSuite.dll, *.dll, *.pdb
 │  ├─ TurboSuite.addin
 │  ├─ TurboSuiteUpdater.exe / .dll / .runtimeconfig.json
@@ -99,7 +99,7 @@ From v1.2.0 onward, normal auto-update applies and no manual step is needed. (Th
 
 ## Notes
 
-- **Supported Revit versions:** 2024 (net48), 2025 (net8), and 2026 (net10). Add a new version by standing up a `Revit{Year}` shim and publishing a `-RevitVersion {Year}` channel.
+- **Supported Revit versions:** 2024 (net48), 2025 (net10, Revit 2025.5+), and 2026 (net10). Add a new version by standing up a `Revit{Year}` shim and publishing a `-RevitVersion {Year}` channel.
 - Run from a **non-admin** PowerShell (admin sessions cannot see mapped network drives).
 - Run from the project root directory.
 - Bump the version each release (SemVer: `MAJOR.MINOR.PATCH` — `1.0.0` → `1.0.1` bugfix, `1.1.0` feature, `2.0.0` breaking).

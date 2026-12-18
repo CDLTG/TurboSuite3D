@@ -1,6 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net8.0-windows</TargetFramework>
+    <!-- Revit 2025.5 (25.5.x) moved Revit 2025 from .NET 8 to .NET 10: its RevitAPI/RevitAPIUI/AvalonDock
+         reference .NET 10 assemblies, so a net8 shim no longer compiles against them (CS1705). Requires every
+         2025 user on 2025.5+ — a net10 DLL won't load in a pre-2025.5 (.NET 8) Revit. -->
+    <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms> <!-- native ColorDialog for the TurboName Line Graphics flyout -->
     <ImplicitUsings>enable</ImplicitUsings>
@@ -77,9 +80,9 @@
     <!-- Copy updater files to %LOCALAPPDATA%\TurboSuite\ -->
     <MakeDir Directories="$(TurboSuiteLocalAppData)" />
     <ItemGroup>
-      <UpdaterFiles Include="$(ProjectDir)..\Updater\bin\$(Configuration)\net8.0-windows\TurboSuiteUpdater.exe;
-                             $(ProjectDir)..\Updater\bin\$(Configuration)\net8.0-windows\TurboSuiteUpdater.dll;
-                             $(ProjectDir)..\Updater\bin\$(Configuration)\net8.0-windows\TurboSuiteUpdater.runtimeconfig.json" />
+      <UpdaterFiles Include="$(ProjectDir)..\Updater\bin\$(Configuration)\net10.0-windows\TurboSuiteUpdater.exe;
+                             $(ProjectDir)..\Updater\bin\$(Configuration)\net10.0-windows\TurboSuiteUpdater.dll;
+                             $(ProjectDir)..\Updater\bin\$(Configuration)\net10.0-windows\TurboSuiteUpdater.runtimeconfig.json" />
     </ItemGroup>
     <Copy SourceFiles="@(UpdaterFiles)" DestinationFolder="$(TurboSuiteLocalAppData)" SkipUnchangedFiles="false" />
   </Target>

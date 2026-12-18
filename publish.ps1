@@ -5,11 +5,11 @@
     a previously published version.
 
 .DESCRIPTION
-    TurboSuite ships a separate DLL per Revit version (net10 for 2026, net8 for 2025,
+    TurboSuite ships a separate DLL per Revit version (net10 for 2026, net10 for 2025.5+,
     net48 for 2024). The share is laid out with one subfolder per version:
 
         <ServerPath>\2026\   net10 TurboSuite.dll + updater + version.txt + Archive\
-        <ServerPath>\2025\   net8 TurboSuite.dll + updater + version.txt + Archive\
+        <ServerPath>\2025\   net10 TurboSuite.dll + updater + version.txt + Archive\
         <ServerPath>\2024\   net48 TurboSuite.dll + updater + version.txt + Archive\
         <ServerPath>\        the (version-agnostic) combined TurboSuiteInstaller
 
@@ -61,10 +61,10 @@ $versionShare = Join-Path $ServerPath $RevitVersion
 $archiveRoot = Join-Path $versionShare "Archive"
 
 # Per-version build outputs. The shim project + target framework differ by version:
-# 2024 = net48 (Revit 2024), 2025 = net8 (Revit 2025), 2026 = net10 (Revit 2026).
+# 2024 = net48 (Revit 2024), 2025 = net10 (Revit 2025.5+, which moved to .NET 10), 2026 = net10 (Revit 2026).
 $tfm = switch ($RevitVersion) {
     "2024" { "net48" }
-    "2025" { "net8.0-windows" }
+    "2025" { "net10.0-windows" }
     "2026" { "net10.0-windows" }
 }
 $shimProjDir = Join-Path $projectRoot "Revit$RevitVersion"
@@ -72,7 +72,7 @@ $shimProj = Join-Path $shimProjDir "TurboSuite.Revit$RevitVersion.csproj"
 $addinFile = Join-Path $shimProjDir "TurboSuite.addin"
 $mainBinDir = Join-Path $shimProjDir "bin\Release\$tfm"
 $updaterBinDir = Join-Path $projectRoot "Updater\bin\Release\$tfm"
-# net48 emits a self-contained managed exe; net8 emits exe + dll + runtimeconfig.
+# net48 emits a self-contained managed exe; net10 emits exe + dll + runtimeconfig.
 $updaterFiles = if ($RevitVersion -eq "2024") {
     @("TurboSuiteUpdater.exe")
 } else {
